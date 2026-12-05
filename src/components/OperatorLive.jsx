@@ -8,13 +8,13 @@ import Icon from './Icon.jsx';
 const ago = (t) => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'now' : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} d`; };
 const clock = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const KIND = { quote: 'Quoted', hold: 'Held seats', price: 'Price', availability: 'Seats info', handover: 'Handed over', staff: 'Team reply' };
+const KIND = { checkin: 'Trip check-in', quote: 'Quoted', hold: 'Held seats', price: 'Price', availability: 'Seats info', handover: 'Handed over', staff: 'Team reply' };
 const REASON = { safety: 'Safety', health: 'Health', refund: 'Refund / cancel', complaint: 'Complaint', person: 'Wants a person' };
-const FIELD = { name: 'Name', start: 'Arrival', days: 'Days', origin: 'From', stay: 'Staying', size: 'Group', interests: 'Wants', budget: 'Budget', members: 'Ages/weights' };
+const FIELD = { name: 'Name', start: 'Arrival', days: 'Days', origin: 'From', travel: 'Travel', leave: 'Leaves / reaches', stay: 'Staying', size: 'Group', interests: 'Wants', budget: 'Budget', members: 'Ages/weights' };
 
 function fieldValue(k, s) {
   if (k === 'origin') return s.originName || ORIGINS[s.origin]?.short;
-  if (k === 'stay') return STAYS[s.stay];
+  if (k === 'stay') return s.stay === 'otherStay' ? s.stayName : STAYS[s.stay];
   if (k === 'interests') return s.interests.map((x) => INTERESTS.find((i) => i[0] === x)?.[1]).join(', ');
   if (k === 'budget') return s.budget ? `${rupees(s.budget.amount)} pp` : '—';
   if (k === 'start') return new Date(s.start + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -146,6 +146,7 @@ export default function OperatorLive() {
                   {detail.holds.filter((h) => h.status === 'held').map((h) => (
                     <div key={h.id} className="op-ticket hold"><span className="oc booked">Hold {h.id}</span>
                       <ul>{h.items.map((i, n) => <li key={n}>{shortName(i.activity)} · {new Date(i.day + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} {fmtTime(toMin(i.time))} × {i.seats}</li>)}</ul>
+                      {st && c.state.journey && <small className="trip-op">Trip: <b>{c.state.journey.stage}</b>{c.state.journey.ratings?.length ? ` · rated ${c.state.journey.ratings.join(', ')}/5` : ''}</small>}
                       <div className="row"><small className="muted">{rupees(h.total)} · expires {clock(h.expires_at)}</small><button className="btn sm" onClick={() => act('tf_op_confirm', { p_hold: h.id })}>Mark paid</button></div></div>
                   ))}
                   {!openT.length && !detail.holds.some((h) => h.status === 'held') && <p className="muted sm">Nothing waiting.</p>}

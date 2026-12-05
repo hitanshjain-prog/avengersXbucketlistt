@@ -1,4 +1,4 @@
-import { KEYWORDS, STAYS, ORIGIN_ALIASES } from '../data/catalog.js';
+import { KEYWORDS, STAYS, ORIGIN_ALIASES, STAY_LIST } from '../data/catalog.js';
 
 const ORIGIN_LIST = Object.entries(ORIGIN_ALIASES).flatMap(([k, names]) => names.map((n) => [n, k])).sort((a, b) => b[0].length - a[0].length);
 
@@ -21,7 +21,7 @@ export function extract(text, today = new Date()) {
   const put = (key, value, quote) => { if (f[key] == null) f[key] = { value, quote: quote.trim() }; };
 
   // Who
-  if ((r = text.match(new RegExp(`(-?\\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s*(people|persons|person|friends|members|ppl|pax|log|of us|girls|boys|guys|adults|colleagues|students|family members|travellers|travelers)`, 'i')))) put('size', n(r[1].replace('-', '')) * (r[1].startsWith('-') ? -1 : 1), r[0]);
+  if ((r = text.match(new RegExp(`(-?\\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s*(people|persons|person|friends|members|ppl|pax|log|of us|girls|boys|guys|adults|colleagues|students|family members|travellers|travelers|dost|dosto|doston|bande|jan|jane|members)`, 'i')))) put('size', n(r[1].replace('-', '')) * (r[1].startsWith('-') ? -1 : 1), r[0]);
   else if ((r = text.match(/\b(?:for|party of|group of|family of|total)\s+(\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:days?|din|nights?|km|am|pm|kg|k\b|rs|rupees|₹|hours?|hrs?|baje|dec|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|th|st|nd|rd))/i))) put('size', n(r[1]), r[0]);
   else if ((r = text.match(/\b(solo|alone|just me)\b/i))) put('size', 1, r[0]);
   else if ((r = text.match(/\b(a couple|me and my (wife|husband|partner|gf|bf))\b/i))) put('size', 2, r[0]);
@@ -52,7 +52,7 @@ export function extract(text, today = new Date()) {
   delete f._weekend;
 
   // Where
-  if ((r = text.match(/\b(dehradun airport|flight|flying|landing)\b/i))) put('origin', 'dehradunAir', r[0]);
+  if ((r = text.match(/\b(dehradun airport|jolly grant)\b/i))) put('origin', 'dehradunAir', r[0]);
   else if ((r = text.match(/\b(already in rishikesh|we are in rishikesh|here in rishikesh|staying here)\b/i))) put('origin', 'local', r[0]);
   else {
     // any Indian city or state; longest names first so "navi mumbai" wins over "mumbai"
@@ -62,9 +62,15 @@ export function extract(text, today = new Date()) {
   if ((r = text.match(/(leav\w*|start\w*|depart\w*|land\w*|reach\w*)\s*(at|by|around)?\s*(\d{1,2})(?::(\d\d))?\s*(am|pm)/i))) put('leave', to24(r[3], r[4], r[5]), r[0]);
   else if ((r = text.match(/(\d{1,2})(?::(\d\d))?\s*(am|pm)\s+(?:on\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)/i))) put('leave', to24(r[1], r[2], r[3]), r[0]);
   if ((r = text.match(/(back|return\w*|head back|leave rishikesh|go back)[^.?!]*?(\d{1,2})(?::(\d\d))?\s*(am|pm)/i))) put('depart', to24(r[2], r[3], r[4]), r[0]);
-  for (const k of Object.keys(STAYS)) {
-    const word = STAYS[k].split(' ')[0];
-    if ((r = text.match(new RegExp(`\\b(stay\\w*|hotel|hostel|booked|camping|our camp)\\b[^.?!]{0,20}?\\b${word}\\b`, 'i')))) { put('stay', k, r[0]); break; }
+  // where they stay: needs a stay word nearby ("staying in Swarg Ashram", "hotel near Tapovan", "camp in Shivpuri")
+  for (const [nm, k] of STAY_LIST) {
+    const esc = nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if ((r = text.match(new RegExp(`\\b(stay\\w*|hotel|hostel|homestay|booked|camping|camp|resort|room|rehenge|ruk\\w*|thehr\\w*)\\b[^.?!]{0,24}?\\b${esc}\\b`, 'i')) || text.match(new RegExp(`\\b${esc}\\b[^.?!]{0,12}?\\b(mein|me)\\s+(ruk|reh|thehr)\\w*`, 'i')))) { put('stay', k, r[0]); break; }
+  }
+  // how they travel
+  if ((r = text.match(/\b(by |in (a |our |my )?|via )?(self[- ]?drive|car|cab|taxi|own vehicle|drive|driving|bikes?|motorcycles?|motorbikes?|scooty|bus|buses|volvo|train|rail|flights?|fly|flying|plane|aeroplane)\b/i))) {
+    const w = r[3].toLowerCase();
+    put('travel', /flight|fly|plane/.test(w) ? 'flight' : /train|rail/.test(w) ? 'train' : /bus|volvo/.test(w) ? 'bus' : /bike|motor|scooty/.test(w) ? 'bike' : /cab|taxi/.test(w) ? 'taxi' : 'car', r[0]);
   }
 
   // What

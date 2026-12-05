@@ -5,10 +5,73 @@
 //  - safety, health, refund and complaint questions go to a human
 //  - remembers each customer by phone number and updates when they change their mind
 import { ACTIVITIES, OPTIONS, KEYWORDS, INTERESTS } from '../data/catalog.js';
-import { newCall, respond, setContext, hear, merge, echo, askNext, missingKeys, say, ASK, HI_ACT } from './callAgent.js';
+import { newCall, respond, setContext, hear, merge, echo, askNext, missingKeys, say, ASK, HI_ACT, askText } from './callAgent.js';
 import { extract } from './extract.js';
 import { rupees, shortName, fmtTime, toMin } from './planner.js';
+import { stayLabel } from './callAgent.js';
 import { rpc, loadInventory } from './db.js';
+
+// ---------- Trip companion: keeps talking after booking until the trip is done ----------
+const atMs = (day, mins) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d, Math.floor(mins / 60), mins % 60).getTime(); };
+export function buildJourney(items, stay) {
+  const cps = [], seen = new Set();
+  const list = items.filter((i) => i.seats && ACTIVITIES[i.activity]).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time));
+  if (!list.length) return null;
+  const first = list[0];
+  cps.push({ id: 'eve', kind: 'eve', at: atMs(first.day, -5 * 60), item: 0 }); // 7 pm the evening before
+  list.forEach((it, i) => {
+    const start = toMin(it.time), dur = ACTIVITIES[it.activity].d;
+    if (!seen.has(it.day) && i > 0) cps.push({ id: 'eve' + i, kind: 'eve', at: atMs(it.day, -5 * 60), item: i });
+    seen.add(it.day);
+    cps.push({ id: 'leave' + i, kind: 'leave', at: atMs(it.day, start - (it.mins || 0) - 40), item: i });
+    cps.push({ id: 'arrive' + i, kind: 'arrive', at: atMs(it.day, start - 10), item: i });
+    cps.push({ id: 'after' + i, kind: 'after', at: atMs(it.day, start + dur + 20), item: i });
+  });
+  cps.sort((a, b) => a.at - b.at);
+  return { stage: 'booked', items: list, stay, checkpoints: cps.map((c) => ({ ...c, done: false })), log: [] };
+}
+const nice = (it) => `${shortName(it.activity)} at ${fmtTime(toMin(it.time))}`;
+function checkpointText(j, cp, L) {
+  const it = j.items[cp.item], leaveBy = fmtTime(toMin(it.time) - (it.mins || 0) - 10);
+  const day = new Date(it.day + 'T00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
+  const cat = ACTIVITIES[it.activity].cat;
+  const carry = { rafting: ['quick-dry clothes, a spare set, sandals with a back strap and a photo ID', 'जल्दी सूखने वाले कपड़े, एक जोड़ी और, पट्टे वाली चप्पल और फोटो ID', 'quick-dry kapde, extra set, strap wali chappal aur photo ID'],
+    kayak: ['quick-dry clothes, a spare set and sandals with a back strap', 'जल्दी सूखने वाले कपड़े, एक जोड़ी और, पट्टे वाली चप्पल', 'quick-dry kapde, extra set aur strap wali chappal'],
+    bungee: ['comfortable clothes, closed shoes and a photo ID; eat light', 'आरामदायक कपड़े, बंद जूते और फोटो ID; हल्का खाएँ', 'comfortable kapde, band joote aur photo ID; halka khana'],
+    swing: ['comfortable clothes, closed shoes and a photo ID; eat light', 'आरामदायक कपड़े, बंद जूते और फोटो ID; हल्का खाएँ', 'comfortable kapde, band joote aur photo ID; halka khana'],
+    camp: ['a warm layer, a torch and mosquito repellent', 'गरम कपड़ा, टॉर्च और मच्छर भगाने वाली क्रीम', 'garam kapda, torch aur mosquito repellent'],
+    sunrise: ['a warm jacket; it is cold before dawn', 'गरम जैकेट; सुबह ठंड होती है', 'garam jacket; subah thand hoti hai'],
+  }[cat] || ['comfortable clothes, water and a photo ID', 'आरामदायक कपड़े, पानी और फोटो ID', 'comfortable kapde, paani aur photo ID'];
+  const T = {
+    eve: { en: `Reminder for ${day}: ${nice(it)}. Meet at ${it.meet}${it.mins ? `, ${it.mins} min from ${it.from}, so leave by ${leaveBy}` : ''}. Carry ${carry[0]}. Reply OK to confirm, or tell me if anything changed.`,
+      hi: `${day} की याद: ${nice(it)}। ${it.meet} पर मिलें${it.mins ? `, ${it.from} से ${it.mins} मिनट, ${leaveBy} तक निकलें` : ''}। ${carry[1]} लाएँ। ठीक है तो OK लिखें।`,
+      hg: `${day} ka reminder: ${nice(it)}. ${it.meet} pe milna${it.mins ? `, ${it.from} se ${it.mins} min, ${leaveBy} tak nikalna` : ''}. ${carry[2]} laana. Theek hai toh OK likho.` },
+    leave: { en: `Time to head out for ${nice(it)}: leave ${it.from} by ${leaveBy} to reach ${it.meet} on time. Reply “on the way” when you leave.`,
+      hi: `${nice(it)} के लिए निकलने का समय: ${it.meet} समय पर पहुँचने के लिए ${leaveBy} तक ${it.from} से निकलें। निकलते ही “on the way” लिखें।`,
+      hg: `${nice(it)} ke liye nikalne ka time: ${leaveBy} tak ${it.from} se niklo. Nikalte hi “on the way” likho.` },
+    arrive: { en: `Have you reached ${it.meet}? Reply “reached” and I’ll tell your guide. Running late? Just tell me.`,
+      hi: `क्या आप ${it.meet} पहुँच गए? “reached” लिखें, मैं गाइड को बता दूँगी। देर हो रही हो तो बताइए।`,
+      hg: `${it.meet} pahunch gaye? “reached” likho, main guide ko bata dungi. Late ho rahe ho toh batao.` },
+    after: { en: `How was ${shortName(it.activity)}? Rate it 1 to 5. Your photos and video will come on WhatsApp.`,
+      hi: `${shortName(it.activity)} कैसा रहा? 1 से 5 में रेटिंग दें। फ़ोटो और वीडियो WhatsApp पर आएँगे।`,
+      hg: `${shortName(it.activity)} kaisa raha? 1 se 5 mein rating do. Photos aur video WhatsApp pe aayenge.` },
+  };
+  return T[cp.kind][L] || T[cp.kind].en;
+}
+const pending = (j) => j.checkpoints.filter((c) => !c.done);
+// Post every check-in that is due (or the next one, when the demo skips ahead)
+export function dueCheckins(call, { now = Date.now(), force = false } = {}) {
+  const j = call?.journey; if (!j || j.stage === 'complete') return null;
+  const due = pending(j).filter((c) => c.at <= now);
+  const list = due.length ? [due[due.length - 1]] : force && pending(j)[0] ? [pending(j)[0]] : [];
+  if (!list.length) return null;
+  const cp = list[0];
+  const checkpoints = j.checkpoints.map((c) => (c.at <= cp.at ? { ...c, done: true } : c)); // older ones are skipped, not spammed
+  const says = [checkpointText(j, cp, call.lang)];
+  const nj = { ...j, checkpoints, stage: cp.kind === 'after' && !pending({ checkpoints }).length ? 'rating' : cp.kind === 'eve' ? 'reminded' : cp.kind === 'leave' ? 'leaving' : cp.kind === 'arrive' ? 'arriving' : 'rating', current: cp.item };
+  return { call: { ...call, journey: nj, says }, promises: [{ kind: 'checkin', text: says[0] }] };
+}
+export const journeySteps = (j) => j ? j.items.map((it, i) => ({ label: nice(it), day: it.day, steps: ['leave', 'arrive', 'after'].map((k) => ({ k, done: !!j.checkpoints.find((c) => c.kind === k && c.item === i)?.done || (k === 'arrive' && j.reached?.includes(i)) })) })) : [];
 
 export const OPERATOR = { name: 'Ganga Adventures', place: 'Tapovan, Rishikesh', hours: '7 am – 9 pm' };
 const ASK_KEYS = ['start', 'days', 'origin', 'stay', 'size', 'interests', 'budget'];
@@ -69,9 +132,10 @@ function availAnswer(text, c, inv) {
 // Start a conversation; returning customers keep what they told us last time
 export function startCall({ profile = {}, phone, lang = 'en', returning, base }) {
   let c = newCall({ base, askKeys: ASK_KEYS, lang: profile.lang || lang, phone, business: OPERATOR.name });
+  c.order = ['name', 'start', 'days', 'origin', 'travel', 'leave', 'stay', 'size', 'interests', 'budget'];
   if (returning && profile.name) {
     const keep = {};
-    for (const k of ['name', 'size', 'origin', 'originName', 'stay', 'interests']) if (profile[k] != null) { c.state[k] = profile[k]; keep[k] = { src: 'memory', quote: 'last visit' }; }
+    for (const k of ['name', 'size', 'origin', 'originName', 'cityKey', 'travel', 'stay', 'stayName', 'interests']) if (profile[k] != null) { c.state[k] = profile[k]; if (c.order.includes(k)) keep[k] = { src: 'memory', quote: 'last visit' }; }
     if (profile.size) c.state.members = Array.from({ length: profile.size }, (_, i) => profile.members?.[i] || { a: 25, w: 70 });
     c.meta.fields = { ...c.meta.fields, ...keep };
     const L = c.lang, bits = echo({ ...c, state: c.state }, ['size', 'origin', 'stay']).replace(/^(Got it|Theek hai|ठीक है): /, '').replace(/[.।]$/, '');
@@ -85,7 +149,7 @@ export function startCall({ profile = {}, phone, lang = 'en', returning, base })
 export const profileOf = (c, phone) => ({
   phone, name: c.state.name || null, lang: c.lang,
   ...(c.meta.fields.size ? { size: c.state.size, members: c.state.members } : {}),
-  ...(c.meta.fields.origin ? { origin: c.state.origin, originName: c.state.originName } : {}), ...(c.meta.fields.stay ? { stay: c.state.stay } : {}),
+  ...(c.meta.fields.origin ? { origin: c.state.origin, originName: c.state.originName, cityKey: c.state.cityKey } : {}), ...(c.meta.fields.travel ? { travel: c.state.travel } : {}), ...(c.meta.fields.stay ? { stay: c.state.stay, stayName: c.state.stayName } : {}),
   ...(c.meta.fields.interests ? { interests: c.state.interests } : {}), ...(c.booking ? { lastBooking: c.booking.id } : {}),
 });
 
@@ -97,7 +161,7 @@ export async function turn(call, text, { faqs, conversationId }) {
   try { inv = await loadInventory(); } catch { /* answer without live seats; holds will still be checked by the database */ }
   setContext({ inv });
   let c = { ...call, says: [] };
-  const cont = (x) => { const k = x.phase === 'confirm' ? null : NEXTKEY(x); return k ? ASK[x.lang][k] : x.phase === 'confirm' ? say(x.lang, 'confirmAgain') : null; };
+  const cont = (x) => { const k = x.phase === 'confirm' ? null : NEXTKEY(x); return k ? askText(x, k) : x.phase === 'confirm' ? say(x.lang, 'confirmAgain') : null; };
 
   // 1. Rules first: safety, health, refunds, complaints, "talk to a person"
   const rule = RULES.find(([, re]) => re.test(text));
@@ -150,7 +214,53 @@ export async function turn(call, text, { faqs, conversationId }) {
     }
   }
 
-  // 3. Already booked: a change of mind releases the hold and re-plans
+  // 3a. During the trip: answer check-ins until everything is done
+  const j = c.journey;
+  if (c.phase === 'done' && c.outcome === 'booked' && j && j.stage !== 'complete') {
+    const L = c.lang, it = j.items[j.current ?? 0], T = (en, hi, hg) => ({ en, hi, hg }[L]);
+    const finishItem = () => {
+      const left = pending(j).filter((x) => x.kind !== 'after' || x.item !== (j.current ?? 0));
+      return left.length ? null : 'complete';
+    };
+    if (/\b(late|delay\w*|stuck|traffic|running behind|der ho)\b/i.test(text)) {
+      tickets.push({ reason: 'other', question: `Running late for ${nice(it)}: "${text}"` });
+      c = { ...c, says: [T(`No problem, I’ve told the team and your guide. If you’ll be more than 30 minutes late we’ll try to move you to the next slot and message you here.`, 'कोई बात नहीं, टीम और गाइड को बता दिया है। 30 मिनट से ज़्यादा देर हो तो अगले स्लॉट में शिफ्ट करने की कोशिश करेंगे।', 'Koi baat nahi, team aur guide ko bata diya. 30 min se zyada late ho toh next slot mein shift karne ki koshish karenge.')] };
+      return { call: c, status, promises, tickets };
+    }
+    if (/\b(reached|arrived|we are here|i am here|we're here|pahunch\w*|aa gaye|here now)\b/i.test(text)) {
+      const reached = [...new Set([...(j.reached || []), j.current ?? 0])];
+      const checkpoints = j.checkpoints.map((x) => (x.kind === 'arrive' && x.item === (j.current ?? 0) ? { ...x, done: true } : x));
+      c = { ...c, journey: { ...j, reached, checkpoints, stage: 'reached' }, says: [T(`Welcome! Your guide is at ${it.meet}: look for the ${OPERATOR.name} flag. Have a great time!`, `स्वागत है! आपका गाइड ${it.meet} पर है, ${OPERATOR.name} का झंडा देखें। मज़े करें!`, `Welcome! Guide ${it.meet} pe hai, ${OPERATOR.name} ka flag dekho. Enjoy!`)] };
+      promises.push({ kind: 'checkin', text: `Customer reached ${it.meet} for ${nice(it)}.` });
+      return { call: c, status, promises, tickets };
+    }
+    if (/\b(on the way|left|leaving now|nikal\w*|coming|in the cab|in the car)\b/i.test(text)) {
+      c = { ...c, journey: { ...j, stage: 'on the way' }, says: [T(`Thanks! It’s about ${it.mins || 10} minutes to ${it.meet}. Reply “reached” when you get there.`, `धन्यवाद! ${it.meet} तक लगभग ${it.mins || 10} मिनट। पहुँचकर “reached” लिखें।`, `Thanks! ${it.meet} tak lagbhag ${it.mins || 10} min. Pahunch ke “reached” likho.`)] };
+      promises.push({ kind: 'checkin', text: `Customer on the way to ${it.meet}.` });
+      return { call: c, status, promises, tickets };
+    }
+    const rating = text.match(/^\s*([1-5])(\s*(\/\s*5|stars?|out of 5))?\s*[.!]?\s*$/i) || (j.stage === 'rating' && text.match(/\b(awesome|amazing|great|loved|good|fun|excellent|mast|badhiya)\b/i) && ['5']) || (j.stage === 'rating' && text.match(/\b(bad|poor|terrible|worst|not good|boring)\b/i) && ['2']);
+    if (rating && ['rating', 'reached', 'arriving', 'on the way'].includes(j.stage)) {
+      const r = +rating[1] || +rating[0];
+      if (r <= 3) tickets.push({ reason: 'complaint', question: `Rated ${nice(it)} ${r}/5: "${text}"` });
+      const done = finishItem();
+      const checkpoints = j.checkpoints.map((x) => (x.item === (j.current ?? 0) ? { ...x, done: true } : x));
+      const more = checkpoints.some((x) => !x.done);
+      const line = r <= 3 ? T('Sorry it wasn’t great. I’ve passed this to the team and someone will call you.', 'माफ़ कीजिए। टीम को बता दिया है, वे आपसे बात करेंगे।', 'Sorry. Team ko bata diya hai, wo aapse baat karenge.')
+        : T(`Thank you! So glad you enjoyed it.`, 'धन्यवाद! खुशी है कि मज़ा आया।', 'Thank you! Khushi hai ki maza aaya.');
+      const end = more ? T(' I’ll check in again before your next activity.', ' अगली एक्टिविटी से पहले फिर बात करूँगी।', ' Next activity se pehle phir baat karungi.')
+        : T(` That was your last activity, so your trip with ${OPERATOR.name} is complete. Hope to see you again!`, ` यह आपकी आखिरी एक्टिविटी थी। ${OPERATOR.name} के साथ आपकी ट्रिप पूरी हुई। फिर मिलेंगे!`, ` Ye aapki last activity thi. ${OPERATOR.name} ke saath trip complete. Phir milenge!`);
+      c = { ...c, journey: { ...j, checkpoints, stage: more && !done ? 'between' : 'complete', ratings: [...(j.ratings || []), r] }, says: [line + end] };
+      promises.push({ kind: 'checkin', text: `Rated ${nice(it)} ${r}/5.${more ? '' : ' Trip complete.'}` });
+      return { call: c, status, promises, tickets };
+    }
+    if (/^\s*(ok|okay|yes|sure|confirmed?|done|theek|haan|ji|👍)\b/i.test(text) && j.stage === 'reminded') {
+      c = { ...c, journey: { ...j, stage: 'confirmed' }, says: [T('Great, see you there!', 'बढ़िया, वहीं मिलते हैं!', 'Badhiya, wahin milte hain!')] };
+      return { call: c, status, promises, tickets };
+    }
+  }
+
+  // 3b. Already booked: a change of mind releases the hold and re-plans
   if (c.phase === 'done' && c.outcome === 'booked') {
     const m = merge(c, hear(text, null));
     if (m.got.length) {
@@ -172,7 +282,9 @@ export async function turn(call, text, { faqs, conversationId }) {
       const line = c.lang === 'hi' ? `हो गया! बुकिंग ID ${h.id}। आपकी सीटें ${until} तक होल्ड हैं। हमारी टीम पेमेंट की जानकारी भेजेगी (डेमो: कोई असली पेमेंट नहीं)।`
         : c.lang === 'hg' ? `Ho gaya! Booking ID ${h.id}. Seats ${until} tak hold hain. Team payment details bhejegi (demo: koi real payment nahi).`
         : `Done! Booking ID ${h.id}. Your seats are held until ${until}. Our team will send payment details (demo: no real payment is taken).`;
-      c = { ...c, phase: 'done', outcome: 'booked', booking: { id: h.id, total: c.quote.total, expires_at: h.expires_at }, says: [line] };
+      const journey = buildJourney(items, stayLabel(c.state));
+      const nextUp = journey ? { en: ` I’ll stay with you on this chat: a reminder the evening before, when to leave ${journey.items[0].from}, a check that you’ve reached ${journey.items[0].meet}, and after each activity.`, hi: ' मैं इसी चैट पर साथ रहूँगी: एक दिन पहले याद, कब निकलना है, पहुँचे या नहीं, और हर एक्टिविटी के बाद।', hg: ' Main isi chat pe saath rahungi: ek din pehle reminder, kab nikalna hai, pahunche ya nahi, aur har activity ke baad.' }[c.lang] : '';
+      c = { ...c, phase: 'done', outcome: 'booked', booking: { id: h.id, total: c.quote.total, expires_at: h.expires_at }, journey, says: [line + nextUp] };
       promises.push({ kind: 'hold', text: `Held ${h.id} until ${until}: ${items.map((i) => `${shortName(i.activity)} ${i.day} ${i.time} × ${i.seats}`).join('; ')}. Total ${rupees(c.quote.total)}.` });
       return { call: c, status: 'booked', promises, tickets };
     } catch (e) {
@@ -192,7 +304,7 @@ export async function turn(call, text, { faqs, conversationId }) {
     // didn't understand twice: show an example instead of bothering the team
     const L = n.lang, k = NEXTKEY(n);
     const help = { en: 'Sorry, I’m not sure what you mean. You can write it all at once, like “4 friends from Delhi, rafting on 20 Dec, 2 days”. Or ask to talk to our team.', hi: 'माफ़ कीजिए, समझ नहीं आया। आप एक बार में लिख सकते हैं, जैसे “दिल्ली से 4 दोस्त, 20 दिसंबर को राफ्टिंग, 2 दिन”। या टीम से बात करने को कहें।', hg: 'Sorry, samajh nahi aaya. Ek baar mein likh do, jaise “Delhi se 4 dost, 20 Dec ko rafting, 2 din”. Ya team se baat karne ko bolo.' }[L];
-    return { call: { ...n, phase: n.quote && !k ? 'confirm' : 'collect', outcome: null, misses: 0, lastKey: k || null, says: [help, ...(k ? [ASK[L][k]] : [])] }, status, promises, tickets };
+    return { call: { ...n, phase: n.quote && !k ? 'confirm' : 'collect', outcome: null, misses: 0, lastKey: k || null, says: [help, ...(k ? [askText(n, k)] : [])] }, status, promises, tickets };
   }
   if (n.phase === 'done') {
     // the chat never hangs up: a hand-over becomes a ticket and the conversation stays open
@@ -205,11 +317,11 @@ export async function turn(call, text, { faqs, conversationId }) {
 export const suggestions = (c) => {
   if (!c) return [];
   if (c.phase === 'confirm') return c.lang === 'en' ? ['Yes, hold it', 'Change the date', 'Make it 1 more person'] : ['Haan, hold kar do', 'Date badalni hai'];
-  if (c.phase === 'done' && c.outcome === 'booked') return ['Move it to Sunday', 'Add 1 more person', 'What should we carry?'];
+  if (c.phase === 'done' && c.outcome === 'booked') { const st = c.journey?.stage; return st === 'leaving' ? ['On the way', 'Running late'] : st === 'arriving' || st === 'on the way' ? ['Reached', 'Running late'] : st === 'rating' || st === 'reached' ? ['5', '4', '3'] : st === 'reminded' ? ['OK', 'Running late'] : st === 'complete' ? ['Plan another trip'] : ['What should we carry?', 'Move it to Sunday', 'Add 1 more person']; }
   const k = missingKeys(c)[0];
   return {
     start: ['This Saturday', 'Tomorrow', '20 Dec'], days: ['1 day', '2 days', '3 days'], origin: ['From Delhi', 'From Mumbai', 'From Bengaluru', 'Already in Rishikesh'],
-    stay: ['Tapovan', 'Laxman Jhula', 'Shivpuri camp'], size: ['2', '4', '6'], interests: ['Rafting', 'Rafting and bungee', 'Rafting, camping, aarti'],
+    stay: ['Tapovan', 'Swarg Ashram', 'Laxman Jhula', 'Not decided yet'], travel: ['By car', 'By train', 'By flight', 'By bus'], leave: ['6 am', '8 am', '11 am'], size: ['2', '4', '6'], interests: ['Rafting', 'Rafting and bungee', 'Rafting, camping, aarti'],
     budget: ['₹1500 each', '₹3000 each', '₹5000 each'], name: [],
   }[k] || ['Rafting price?', 'Seats this Saturday?', 'Plan a trip'];
 };

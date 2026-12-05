@@ -483,3 +483,8 @@ textarea { resize: vertical; line-height: 1.5; }
 .phonein > span { display: grid; place-items: center; padding: 0 12px; background: #f6f7f9; color: var(--muted); font-weight: 600; border-right: 1px solid var(--line); }
 .phonein input { border: 0 !important; box-shadow: none !important; flex: 1; letter-spacing: .04em; }
 .field small.bad { color: var(--bad); } .field small { display: block; margin-top: 4px; font-size: 12px; }
+.trip { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.trip li { display: grid; gap: 4px; font-size: 13.5px; } .trip small { color: var(--muted); }
+.tsteps { display: flex; gap: 4px; flex-wrap: wrap; } .tsteps i { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: #eef0f3; color: var(--muted); }
+.tsteps i.on { background: var(--good); color: #fff; }
+.trip-op { display: block; font-size: 12.5px; color: var(--brand-2); }

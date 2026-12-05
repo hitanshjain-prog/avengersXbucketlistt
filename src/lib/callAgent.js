@@ -2,12 +2,12 @@
 // reads the plan back, and books it on the call. Hands over to staff when it can't help.
 // Plain code so it behaves the same every time. The browser demo and the real phone line
 // (server/index.js, via Twilio) both run this same file.
-import { STAYS, ORIGINS, INTERESTS, SEED_FAQS, ACTIVITIES } from '../data/catalog.js';
+import { STAYS, ORIGINS, INTERESTS, SEED_FAQS, ACTIVITIES, STAY_LIST, PLACES, drive } from '../data/catalog.js';
 import { extract, QUESTIONS } from './extract.js';
 import { buildPlan, summarize, rupees, shortName, fmtTime, lineFor } from './planner.js';
 
 // Languages the agent can speak. sr = speech recognition, tts = voice. Hinglish is Hindi in Roman script.
-export { ASK, HI_NAME, HI_ACT };
+export { ASK, HI_NAME, HI_ACT, stayLabel };
 export const LANGS = {
   en: { label: 'English', sr: 'en-IN', tts: 'en-IN' },
   hi: { label: 'हिंदी', sr: 'hi-IN', tts: 'hi-IN' },
@@ -63,6 +63,7 @@ const SAY = {
 let CTX = {};
 export function setContext(c) { CTX = c || {}; }
 const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const toMinutes = (t) => { const [h, m] = String(t || '06:00').split(':').map(Number); return h * 60 + (m || 0); };
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 export function issueLines(c, issues) {
@@ -79,6 +80,50 @@ export function issueLines(c, issues) {
     return null;
   }).filter(Boolean);
 }
+
+const TRAVEL_ASK = { en: 'How are you travelling: car, bike, bus, train or flight?', hi: 'कैसे आ रहे हैं: कार, बाइक, बस, ट्रेन या फ्लाइट?', hg: 'Kaise aa rahe ho: car, bike, bus, train ya flight?' };
+// Where the trip clock starts for each way of travelling
+export function resolveOrigin(s) {
+  const city = s.cityKey || s.origin, o = ORIGINS[city] || ORIGINS.other;
+  if (city === 'local') return 'local';
+  if (s.travel === 'flight') return city === 'dehradunAir' ? city : 'dehradunAir';
+  if (s.travel === 'train') return 'trainHub';
+  if (s.travel === 'bus') return 'busHub';
+  if (['car', 'bike', 'taxi'].includes(s.travel)) return o.mode === 'flight' || city === 'other' ? 'reach' : city;
+  return city;
+}
+export function askText(c, k) {
+  const L = c.lang, s = c.state, nm = s.originName || (ORIGINS[s.cityKey || s.origin] || ORIGINS.other).short;
+  if (k === 'travel') return TRAVEL_ASK[L];
+  if (k === 'leave') {
+    const o = resolveOrigin(s);
+    if (o === 'dehradunAir') return { en: 'What time does your flight land at Dehradun?', hi: 'आपकी फ्लाइट देहरादून कितने बजे उतरेगी?', hg: 'Flight Dehradun kitne baje land karegi?' }[L];
+    if (o === 'trainHub') return { en: 'What time does your train reach Haridwar (or Rishikesh)?', hi: 'आपकी ट्रेन हरिद्वार (या ऋषिकेश) कितने बजे पहुँचेगी?', hg: 'Train Haridwar (ya Rishikesh) kitne baje pahunchegi?' }[L];
+    if (o === 'busHub') return { en: 'What time does your bus reach Rishikesh?', hi: 'आपकी बस ऋषिकेश कितने बजे पहुँचेगी?', hg: 'Bus Rishikesh kitne baje pahunchegi?' }[L];
+    if (o === 'reach') return { en: 'What time do you expect to reach Rishikesh on day 1?', hi: 'पहले दिन ऋषिकेश कितने बजे पहुँचेंगे?', hg: 'Pehle din Rishikesh kitne baje pahunchoge?' }[L];
+    return { en: `What time will you leave ${nm}?`, hi: `${nm} से कितने बजे निकलेंगे?`, hg: `${nm} se kitne baje niklenge?` }[L];
+  }
+  if (k === 'stay') return { en: 'Where are you staying? Any area is fine: Tapovan, Laxman Jhula, Ram Jhula, Swarg Ashram, Muni Ki Reti, Shivpuri…', hi: 'कहाँ ठहरेंगे? कोई भी इलाका: तपोवन, लक्ष्मण झूला, राम झूला, स्वर्ग आश्रम, मुनि की रेती, शिवपुरी…', hg: 'Kahan ruk rahe ho? Koi bhi area: Tapovan, Laxman Jhula, Ram Jhula, Swarg Ashram, Muni Ki Reti, Shivpuri…' }[L];
+  return ASK[L][k];
+}
+// A short, useful tip once we know how they travel
+function travelTip(s, L) {
+  const known = s._stayKnown, o = resolveOrigin(s), stay = known ? stayLabel(s) : 'Rishikesh', toStay = (from) => (known ? drive(from, s.stay) : 0);
+  const city = s.originName || (ORIGINS[s.cityKey] || {}).short || '';
+  const road = ORIGINS[s.cityKey]?.mode === 'road' || ['delhi', 'chandigarh', 'dehradun', 'haridwar'].includes(s.cityKey);
+  const T = {
+    flight: { en: `Fly into Dehradun (Jolly Grant). From the airport it’s about ${45 + toStay('tapovan')} min by taxi to ${stay}.`, hi: `देहरादून (जॉली ग्रांट) की फ्लाइट लें। एयरपोर्ट से ${stay} टैक्सी से लगभग ${45 + toStay('tapovan')} मिनट।`, hg: `Dehradun (Jolly Grant) ki flight lo. Airport se ${stay} taxi se lagbhag ${45 + toStay('tapovan')} min.` },
+    train: { en: `Most trains stop at Haridwar; a few run to Yog Nagari Rishikesh. From Haridwar it’s about ${45 + toStay('tapovan')} min by taxi to ${stay}.`, hi: `ज़्यादातर ट्रेनें हरिद्वार रुकती हैं, कुछ योग नगरी ऋषिकेश तक जाती हैं। हरिद्वार से ${stay} टैक्सी से लगभग ${45 + toStay('tapovan')} मिनट।`, hg: `Zyada trains Haridwar rukti hain, kuch Yog Nagari Rishikesh tak jaati hain. Haridwar se ${stay} taxi se lagbhag ${45 + toStay('tapovan')} min.` },
+    bus: { en: `Buses stop at the Rishikesh bus stand (ISBT). ${stay} is about ${15 + toStay('tapovan')} min from there by auto or taxi.`, hi: `बसें ऋषिकेश बस अड्डे (ISBT) पर रुकती हैं। वहाँ से ${stay} ऑटो/टैक्सी से लगभग ${15 + toStay('tapovan')} मिनट।`, hg: `Bus Rishikesh bus stand (ISBT) pe rukti hai. Wahan se ${stay} auto/taxi se lagbhag ${15 + toStay('tapovan')} min.` },
+    near: { en: `By road from ${city} it’s about ${Math.round((ORIGINS[s.cityKey]?.mins || 360) / 30) / 2} h. Start early to avoid traffic near Haridwar.`, hi: `${city} से सड़क से लगभग ${Math.round((ORIGINS[s.cityKey]?.mins || 360) / 30) / 2} घंटे। हरिद्वार के पास ट्रैफ़िक से बचने के लिए जल्दी निकलें।`, hg: `${city} se road se lagbhag ${Math.round((ORIGINS[s.cityKey]?.mins || 360) / 30) / 2} ghante. Haridwar ke paas traffic se bachne ke liye jaldi niklo.` },
+    far: { en: `${city} to Rishikesh by road is a long trip (a day or more), so I’ll plan from when you arrive.`, hi: `${city} से ऋषिकेश सड़क से लंबा सफ़र है (एक दिन या ज़्यादा), इसलिए पहुँचने के समय से प्लान करूँगी।`, hg: `${city} se Rishikesh road se lamba safar hai (ek din ya zyada), isliye pahunchne ke time se plan karungi.` },
+  };
+  const key = s.travel === 'flight' ? 'flight' : s.travel === 'train' ? 'train' : s.travel === 'bus' ? 'bus' : o === 'reach' ? 'far' : road ? 'near' : null;
+  let tip = key ? T[key][L] : '';
+  if (s.travel === 'bike' && tip) tip += { en: ' Hill roads after Haridwar: ride carefully.', hi: ' हरिद्वार के बाद पहाड़ी रास्ता है, ध्यान से चलाएँ।', hg: ' Haridwar ke baad pahadi raasta hai, dhyaan se chalana.' }[L];
+  return tip;
+}
+const stayLabel = (s) => s.stay === 'otherStay' ? s.stayName || 'your stay' : STAYS[s.stay] || s.stay;
 
 export const say = (lang, k, ...a) => { const v = SAY[k][lang] ?? SAY[k].en; return typeof v === 'function' ? v(...a) : v; };
 
@@ -161,7 +206,20 @@ export function hear(text, lastKey) {
   if ((lastKey === 'leave' || lastKey === 'depart') && !f[lastKey] && (m = r(/(\d{1,2})(?::(\d\d))?\s*(am|pm|baje)?/i))) {
     const h = +m[1] + (/pm/i.test(m[3] || '') && +m[1] < 12 ? 12 : 0); f[lastKey] = { value: `${String(h).padStart(2, '0')}:${m[2] || '00'}`, quote: m[0] };
   }
-  if (lastKey === 'stay' && !f.stay) for (const k of Object.keys(STAYS)) if ((m = r(new RegExp(`\\b${STAYS[k].split(' ')[0]}\\b`, 'i')))) { f.stay = { value: k, quote: m[0] }; break; }
+  if (lastKey === 'stay') {
+    delete f.origin; // "Haridwar" here is where they stay, not where they come from
+    if (!f.stay) for (const [nm, k] of STAY_LIST) if ((m = r(new RegExp(`\\b${nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')))) { f.stay = { value: k, quote: m[0] }; break; }
+    if (!f.stay && /\b(not (yet )?(decided|booked|sure|fixed)|undecided|don'?t know|pata nahi|abhi nahi|no idea|tbd|not yet)\b/i.test(t)) f.stay = { value: 'tapovan', quote: 'not decided yet', undecided: true };
+    const place = t.replace(/^(staying (in|at|near)|in|at|near|hotel in|hotel near)\s+/i, '').replace(/\s+(mein|me|main)(\s+.*)?$/i, '').replace(/[.!]$/, '').trim();
+    if (!f.stay && /^[\p{L} .'-]{3,40}$/u.test(place) && !/^(yes|no|ok|haan|nahi|not sure|pata nahi|don'?t know|not decided|abhi nahi)$/i.test(place)) f.stay = { value: 'otherStay', quote: place };
+    if (!f.stay && /\b(not (yet )?(decided|booked|sure)|don'?t know|pata nahi|abhi nahi|no idea)\b/i.test(t)) f.stay = { value: 'tapovan', quote: 'not decided yet', undecided: true };
+  }
+  if (lastKey === 'origin') delete f.stay;
+  if (lastKey === 'leave' && !f.leave && /\b(early morning|subah)\b/i.test(t)) f.leave = { value: '06:00', quote: t };
+  if (lastKey === 'leave' && !f.leave && /\b(morning)\b/i.test(t)) f.leave = { value: '08:00', quote: t };
+  if (lastKey === 'leave' && !f.leave && /\b(afternoon|dopahar|noon)\b/i.test(t)) f.leave = { value: '13:00', quote: t };
+  if (lastKey === 'leave' && !f.leave && /\b(evening|shaam)\b/i.test(t)) f.leave = { value: '17:00', quote: t };
+  if (lastKey === 'leave' && !f.leave && /\b(night|raat)\b/i.test(t)) f.leave = { value: '21:00', quote: t };
   if (lastKey === 'origin' && !f.origin && (m = r(/\b(rishikesh|yahin|here)\b/i))) f.origin = { value: 'local', quote: m[0] };
   else if (lastKey === 'origin' && !f.origin && /^[\p{L} .'-]{3,40}$/u.test(t.replace(/^(from|coming from|we are from|i am from|main|hum)\s+/i, '').replace(/\s+(se|from)$/i, '').replace(/[.!]$/, '')) && !/^(yes|no|ok|haan|nahi|not sure|pata nahi)$/i.test(t))
     f.origin = { value: 'other', quote: t.replace(/^(from|coming from|we are from|i am from)\s+/i, '').replace(/\s+(se|from)$/i, '').replace(/[.!]$/, '') };
@@ -197,6 +255,9 @@ export function merge(c, found) {
   if (found.budget && !(found.budget.value.amount >= 100)) { issues.push('budget'); delete found.budget; }
   const set = (k, patch, quote) => { Object.assign(s, patch); fields[k] = { src: 'call', quote }; got.push(k); };
   for (const k of ['name', 'start', 'days', 'depart', 'origin', 'leave', 'stay', 'stretch', 'budget', 'pickup', 'food', 'notes']) if (found[k]) set(k, { [k]: found[k].value }, found[k].quote);
+  if (found.origin) s.cityKey = found.origin.value;
+  if (found.travel) set('travel', { travel: found.travel.value }, found.travel.quote);
+  if (found.stay) { s.stayName = found.stay.value === 'otherStay' ? found.stay.quote.replace(/\b\w/g, (x) => x.toUpperCase()) : null; s._undecided = !!found.stay.undecided; }
   if (found.origin && ['local', 'dehradunAir'].includes(found.origin.value)) s.originName = null;
   else if (found.origin) { const nm = found.origin.quote.replace(/^(from|se)\s+/i, '').replace(/\s+(se|from)$/i, '').trim(); s.originName = nm.replace(/\b\w/g, (x) => x.toUpperCase()); }
   const had = s.interests.join();
@@ -211,11 +272,14 @@ export function merge(c, found) {
     if (v.length) { fields.members = { src: 'call', quote: found[key].quote, partial: v.length < members.length }; got.push('members'); }
   }
   s.members = members;
+  if (s.cityKey) s.origin = resolveOrigin(s); // where the day-1 clock starts
+  if (s.cityKey === 'local' || s.origin === 'local') { fields.travel = fields.travel || { src: 'call', quote: 'already here' }; fields.leave = fields.leave || { src: 'call', quote: 'already here' }; }
+  if (s.cityKey === 'dehradunAir') fields.travel = fields.travel || { src: 'call', quote: 'flight' };
   return { ...c, state: s, meta: { ...c.meta, fields }, got: [...new Set(got)], issues };
 }
 
 export function echo(c, keys) {
-  const s = c.state, L = c.lang, hi = L === 'hi', bits = [];
+  const s = { ...c.state, _stayKnown: !!c.meta.fields.stay }, L = c.lang, hi = L === 'hi', bits = [];
   for (const k of keys) {
     if (k === 'size') bits.push(hi ? `${s.size} लोग` : L === 'hg' ? `${s.size} log` : `${s.size} ${s.size === 1 ? 'person' : 'people'}`);
     if (k === 'start') bits.push(fmtDate(s.start, L));
@@ -223,18 +287,24 @@ export function echo(c, keys) {
     if (k === 'origin') {
       const o = ORIGINS[s.origin] || ORIGINS.other, nm = s.origin === 'other' ? s.originName || o.short : HI_NAME[s.origin] && hi ? HI_NAME[s.origin] : s.originName || o.short;
       const how = s.origin === 'other' ? { en: ' (I’ll plan for you to reach by midday)', hi: ' (दोपहर तक पहुँचने के हिसाब से प्लान करूँगी)', hg: ' (dopahar tak pahunchne ke hisaab se plan karungi)' }[L]
-        : o.mode === 'flight' ? { en: ', flying into Dehradun', hi: ', देहरादून फ्लाइट से', hg: ', Dehradun flight se' }[L] : '';
+        : s.travel === 'flight' ? { en: ', flying into Dehradun', hi: ', देहरादून फ्लाइट से', hg: ', Dehradun flight se' }[L] : '';
       if (s.origin === 'local') bits.push({ en: 'already in Rishikesh', hi: 'पहले से ऋषिकेश में', hg: 'already Rishikesh mein' }[L]);
       else bits.push((hi ? `${nm} से` : L === 'hg' ? `${nm} se` : `from ${nm}`) + how);
     }
-    if (k === 'stay') bits.push(hi ? `${HI_NAME[s.stay]} में` : L === 'hg' ? `${STAYS[s.stay]} mein` : `staying in ${STAYS[s.stay]}`);
+    if (k === 'stay') { const nm = s._undecided ? { en: 'stay not decided yet', hi: 'ठहरना तय नहीं', hg: 'stay abhi decide nahi' }[L] : stayLabel(s); if (s._undecided) { bits.push(nm); } else bits.push(hi ? `${HI_NAME[s.stay] || nm} में` : L === 'hg' ? `${nm} mein` : `staying in ${nm}`); }
+    if (k === 'travel') bits.push({ car: { en: 'by car', hi: 'कार से', hg: 'car se' }, bike: { en: 'by bike', hi: 'बाइक से', hg: 'bike se' }, taxi: { en: 'by taxi', hi: 'टैक्सी से', hg: 'taxi se' }, bus: { en: 'by bus', hi: 'बस से', hg: 'bus se' }, train: { en: 'by train', hi: 'ट्रेन से', hg: 'train se' }, flight: { en: 'by flight', hi: 'फ्लाइट से', hg: 'flight se' } }[s.travel]?.[L] || '');
     if (k === 'interests') bits.push(s.interests.map((x) => (hi ? HI_NAME[x] : INTERESTS.find((i) => i[0] === x)[1].toLowerCase())).join(', '));
     if (k === 'budget' && s.budget) bits.push(`${rupees(s.budget.amount)} ${hi ? 'प्रति व्यक्ति' : 'per person'}`);
-    if (k === 'leave' || k === 'depart') bits.push(s[k]);
+    if (k === 'leave') bits.push((resolveOrigin(s) === 'dehradunAir' ? { en: 'landing at', hi: 'लैंडिंग', hg: 'landing' } : ['trainHub', 'busHub', 'reach'].includes(resolveOrigin(s)) ? { en: 'reaching at', hi: 'पहुँचना', hg: 'pahunchna' } : { en: 'leaving at', hi: 'निकलना', hg: 'nikalna' })[L] + ' ' + fmtTime(toMinutes(s.leave)));
+    if (k === 'depart') bits.push(fmtTime(toMinutes(s.depart)));
   }
   const out = [];
   if (keys.includes('name') && s.name) out.push(say(L, 'thanks', s.name));
-  if (bits.length) out.push(say(L, 'got', bits.join(', ')));
+  if (bits.filter(Boolean).length) out.push(say(L, 'got', bits.filter(Boolean).join(', ')));
+  // once we know both the place and the way they travel, give one useful tip
+  if ((keys.includes('travel') || (keys.includes('origin') && s.travel) || (keys.includes('stay') && s.travel && !c.meta.fields.stay)) && s.cityKey && s.cityKey !== 'local') { const tip = travelTip(s, L); if (tip) out.push(tip); }
+  if (keys.includes('stay') && s.stay === 'otherStay') out.push({ en: 'I don’t have exact drive times for that place yet, so I’ve timed things from Tapovan (central Rishikesh). Tell me the area if it’s far from there.', hi: 'उस जगह का सटीक समय मेरे पास नहीं है, इसलिए तपोवन (बीच ऋषिकेश) से समय रखा है। दूर हो तो इलाका बताइए।', hg: 'Us jagah ka exact time mere paas nahi hai, isliye Tapovan (central Rishikesh) se time rakha hai. Door ho toh area batao.' }[L]);
+  if (keys.includes('stay') && s._undecided) out.push({ en: 'No problem. I’ve planned from Tapovan, which is central; our team can suggest stays too.', hi: 'कोई बात नहीं। तपोवन (बीच में) से प्लान किया है; टीम ठहरने की जगह भी सुझा सकती है।', hg: 'Koi baat nahi. Tapovan (central) se plan kiya hai; team stay bhi suggest kar sakti hai.' }[L]);
   return out.join(' ');
 }
 
@@ -262,12 +332,17 @@ function readBack(c) {
   const sum = summarize(plan, sv);
   const items = [];
   const days = plan.days.map((d) => {
-    const acts = d.timeline.filter((e) => e.type === 'act').map((e) => {
-      const nm = L === 'hi' ? HI_ACT[shortName(e.k)] || shortName(e.k) : shortName(e.k);
+    const acts = d.timeline.map((e, idx) => [e, idx]).filter(([e]) => e.type === 'act').map(([e, idx]) => {
+      const base = L === 'hi' ? HI_ACT[shortName(e.k)] || shortName(e.k) : shortName(e.k);
+      // how far it is from where they are, and when to set off
+      const dr = d.timeline[idx - 1]?.type === 'drive' ? d.timeline[idx - 1] : null;
+      const from = dr ? (dr.from === sv.stay ? stayLabel(sv) : PLACES[dr.from] || stayLabel(sv)) : null;
+      const where = PLACES[ACTIVITIES[e.k].s] || ACTIVITIES[e.k].s;
+      const nm = dr ? `${base} (meet at ${where}, ${dr.mins} min from ${from}; leave by ${fmtTime(e.start - dr.mins - 10)})` : `${base} (meet at ${where}, close to your stay)`;
       const ln = lineFor(e.k, sv);
-      if (inventoried.has(e.k)) items.push({ activity: e.k, day: isoDay(d.date), time: hhmm(e.start), seats: Math.max(1, ln.yes), price: Math.round(ln.amount) });
+      if (inventoried.has(e.k)) items.push({ activity: e.k, day: isoDay(d.date), time: hhmm(e.start), seats: Math.max(1, ln.yes), price: Math.round(ln.amount), meet: where, mins: dr ? dr.mins : 0, from: from || stayLabel(sv) });
       if (e.k === 'bungee' && ln.alt && inventoried.has('swing')) items.push({ activity: 'swing', day: isoDay(d.date), time: hhmm(e.start), seats: ln.alt, price: 0 });
-      return `${nm} ${fmtTime(e.start)}`;
+      return `${fmtTime(e.start)} ${nm}`;
     });
     if (!acts.length) return null;
     const dd = d.date.toLocaleDateString(L === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -277,6 +352,7 @@ function readBack(c) {
   const over = c.state.budget?.amount && sum.perPerson > c.state.budget.amount * 1.1 ? say(L, 'over') : '';
   const lines = [];
   if (days.length) lines.push(say(L, 'plan', days.join(L === 'hi' ? '। ' : '. ')));
+  if (days.length && c.state.origin !== 'local') lines.push({ en: `On day 1 you should reach ${sv._undecided ? 'Rishikesh' : stayLabel(sv)} around ${fmtTime(plan.arrival)}.`, hi: `पहले दिन आप ${stayLabel(sv)} लगभग ${fmtTime(plan.arrival)} तक पहुँचेंगे।`, hg: `Pehle din aap ${stayLabel(sv)} lagbhag ${fmtTime(plan.arrival)} tak pahunchoge.` }[L]);
   if (swapped) lines.push(say(L, 'swapped', ACTIVITIES[swapped.from].name.split(', ').pop(), ACTIVITIES[swapped.to].name.split(', ').pop()));
   if (plan.unplaced.length) lines.push(say(L, 'unplaced', plan.unplaced.map((k) => (L === 'hi' ? HI_ACT[shortName(k)] || shortName(k) : shortName(k))).join(', ')));
   if (warn) lines.push(say(L, 'swing'));
@@ -295,12 +371,12 @@ function faqAnswer(text, faqs) {
 
 export function askNext(c) {
   const next = missingKeys(c)[0];
-  if (next) return { ...c, phase: 'collect', lastKey: next, says: [...c.says, ASK[c.lang][next]] };
+  if (next) return { ...c, phase: 'collect', lastKey: next, says: [...c.says, askText(c, next)] };
   const rb = readBack(c);
   if (!rb.items.length && !rb.sum.total) {
     // Nothing fits: ask for another date instead of offering something that isn't there
     const fields = { ...c.meta.fields }; delete fields.start;
-    return { ...c, phase: 'collect', lastKey: 'start', meta: { ...c.meta, fields }, says: [...c.says, ...rb.lines.slice(0, -1), say(c.lang, 'nothing') + ' ' + ASK[c.lang].start], quote: null };
+    return { ...c, phase: 'collect', lastKey: 'start', meta: { ...c.meta, fields }, says: [...c.says, ...rb.lines.slice(0, -1), say(c.lang, 'nothing') + ' ' + askText(c, 'start')], quote: null };
   }
   return { ...c, state: { ...c.state, stretch: rb.stretch }, phase: 'confirm', lastKey: null, says: [...c.says, ...rb.lines], quote: { total: rb.sum.total, perPerson: rb.sum.perPerson, items: rb.items, text: rb.lines.join(' ') } };
 }
@@ -337,10 +413,10 @@ export function respond(call, raw, { faqs = SEED_FAQS } = {}) {
   if (m.issues.length && !m.got.length) { const n = askNext({ ...m, misses: 0, says: [...c.says, ...issueLines(m, m.issues)] }); return { ...n, issues: m.issues }; }
   if (m.got.length) { m.misses = 0; return { ...askNext({ ...m, says: [...c.says, echo(m, m.got.filter((k) => k !== 'members')), ...issueLines(m, m.issues)].filter(Boolean) }), issues: m.issues }; }
   if (c.phase === 'intent') return askNext({ ...c, says: [...c.says, ...(faq ? [] : [say(c.lang, 'start')])] });
-  if (faq) return { ...c, says: [...c.says, c.lastKey ? ASK[c.lang][c.lastKey] : ''].filter(Boolean) };
+  if (faq) return { ...c, says: [...c.says, c.lastKey ? askText(c, c.lastKey) : ''].filter(Boolean) };
   c.misses += 1;
   if (c.misses >= 2) return handover(c, `Agent could not get: ${c.lastKey}`);
-  return { ...c, says: [...c.says, `${say(c.lang, 'sorry')} ${c.lastKey ? ASK[c.lang][c.lastKey] : say(c.lang, 'start')}`] };
+  return { ...c, says: [...c.says, `${say(c.lang, 'sorry')} ${c.lastKey ? askText(c, c.lastKey) : say(c.lang, 'start')}`] };
 }
 
 // Demo callers. Each answers whatever the agent just asked.

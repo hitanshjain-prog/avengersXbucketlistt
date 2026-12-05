@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SEED_FAQS } from '../data/catalog.js';
-import { OPERATOR, startCall, turn, profileOf, suggestions } from '../lib/chatAgent.js';
+import { OPERATOR, startCall, turn, profileOf, suggestions, dueCheckins, journeySteps } from '../lib/chatAgent.js';
 import { rpc } from '../lib/db.js';
 import { LANGS } from '../lib/callAgent.js';
 import { rupees, fmtTime, toMin, shortName } from '../lib/planner.js';
@@ -54,6 +54,19 @@ export default function CustomerChat() {
     }, 4000);
     return () => clearInterval(id);
   }, [conv]);
+
+  // Trip companion: post any check-in that is due (the evening before, time to leave, reached?, how was it?)
+  async function checkin(force = false) {
+    const c = callRef.current; if (!c?.journey || busy || !conv) return;
+    const r = dueCheckins(c, { force }); if (!r) return;
+    setCall(r.call); callRef.current = r.call;
+    setMsgs((M) => [...M, ...r.call.says.map((x, i) => ({ id: 'j' + Date.now() + i, who: 'ai', text: x }))]);
+    try {
+      const last = await rpc('tf_save', { p_conv: conv, p_state: r.call, p_status: 'booked', p_lang: r.call.lang, p_profile: null, p_messages: r.call.says.map((x) => ({ who: 'ai', text: x })), p_promises: r.promises, p_tickets: [] });
+      if (last > lastId.current) lastId.current = last;
+    } catch { /* will retry on the next tick */ }
+  }
+  useEffect(() => { if (!conv) return; const id = setInterval(() => checkin(false), 30000); checkin(false); return () => clearInterval(id); }, [conv, call?.journey?.stage]);
 
   async function begin(fresh = false) {
     setErr('');
@@ -156,7 +169,17 @@ export default function CustomerChat() {
           </div>
         )}
         {call?.booking && call.phase === 'done' && (
-          <div className="quotecard booked fade-in"><b><Icon name="check" size={15} /> Booking {call.booking.id}</b><span>Seats held for 2 hours · {rupees(call.booking.total)}</span></div>
+          <div className="quotecard booked fade-in">
+            <b><Icon name="check" size={15} /> Booking {call.booking.id}{call.journey?.stage === 'complete' ? ' · trip complete' : ''}</b>
+            <span>{call.journey?.stage === 'complete' ? 'Thanks for travelling with us' : `Seats held for 2 hours · ${rupees(call.booking.total)}`}</span>
+            {call.journey && (
+              <ol className="trip">{journeySteps(call.journey).map((it, i) => (
+                <li key={i}><span>{it.label}<small> · {new Date(it.day + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</small></span>
+                  <span className="tsteps">{it.steps.map((st) => <i key={st.k} className={st.done ? 'on' : ''} title={{ leave: 'Left for it', arrive: 'Reached', after: 'Done and rated' }[st.k]}>{{ leave: 'On the way', arrive: 'Reached', after: 'Done' }[st.k]}</i>)}</span></li>
+              ))}</ol>
+            )}
+            {call.journey && call.journey.stage !== 'complete' && <button className="link-btn" onClick={() => checkin(true)} disabled={busy}>Demo: skip to the next trip moment →</button>}
+          </div>
         )}
         {busy && <div className="cmsg ai"><p className="typing"><i /><i /><i /></p></div>}
         <div ref={end} />

@@ -14,7 +14,17 @@ const DRIVE = {
   'rj|mohan': 60, 'rj|kunja': 60, 'beatles|neer': 30, 'beatles|shivpuri': 50, 'neer|shivpuri': 45,
   'shivpuri|brahmpuri': 20, 'shivpuri|mohan': 60, 'shivpuri|kunja': 70, 'kunja|neer': 55, 'kunja|beatles': 60,
 };
-export const drive = (a, b) => (a === b ? 0 : DRIVE[`${a}|${b}`] ?? DRIVE[`${b}|${a}`] ?? 45);
+// Places people stay that sit near one of the planner's places: [base place, extra minutes]
+export const STAY_BASE = {
+  swarg: ['rj', 5], munikireti: ['rj', 5], city: ['rj', 10], station: ['rj', 15], aiims: ['rj', 20], raiwala: ['rj', 25],
+  jonk: ['lj', 10], phoolchatti: ['lj', 15], neelkanth: ['mohan', 25], byasi: ['shivpuri', 20], kaudiyala: ['shivpuri', 35],
+  brahmpuriCamp: ['brahmpuri', 0], haridwarStay: ['rj', 45], dehradunStay: ['rj', 75], mussoorieStay: ['rj', 120], otherStay: ['tapovan', 0],
+};
+const base = (p) => (STAY_BASE[p] ? STAY_BASE[p] : [p, 0]);
+export const drive = (a, b) => {
+  const [x, ex] = base(a), [y, ey] = base(b);
+  return (x === y ? 0 : DRIVE[`${x}|${y}`] ?? DRIVE[`${y}|${x}`] ?? 45) + (a === b ? 0 : ex + ey);
+};
 
 export const ORIGINS = {
   delhi: { label: 'Delhi, by road', short: 'Delhi', mins: 360 },
@@ -24,6 +34,9 @@ export const ORIGINS = {
   chandigarh: { label: 'Chandigarh, by road', short: 'Chandigarh', mins: 300 },
   local: { label: 'Already in Rishikesh', short: 'Rishikesh', mins: 0 },
   other: { label: 'Somewhere else (arrives around midday)', short: 'your city', mins: 360 },
+  trainHub: { label: 'Train to Haridwar', short: 'Haridwar station', mins: 45, hub: true },
+  busHub: { label: 'Bus to Rishikesh', short: 'Rishikesh bus stand', mins: 15, hub: true },
+  reach: { label: 'Reaching Rishikesh directly', short: 'Rishikesh', mins: 0, hub: true },
 };
 
 // Every major Indian city, door to Rishikesh by the fastest usual route (estimates, in minutes).
@@ -75,9 +88,23 @@ export const ORIGIN_ALIASES = {
   noida: ['noida', 'greater noida'], chandigarh: ['chandigarh', 'mohali', 'panchkula'], hubli: ['hubli', 'hubballi', 'dharwad'], tiruchirappalli: ['trichy', 'tiruchirappalli'],
   kozhikode: ['kozhikode', 'calicut'], vijayawada: ['vijayawada', 'guntur'], haridwar: ['haridwar'], dehradunAir: ['jolly grant', 'dehradun airport'],
 };
-for (const k of Object.keys(ORIGINS)) if (!ORIGIN_ALIASES[k] && !['dehradunAir', 'local', 'other'].includes(k)) ORIGIN_ALIASES[k] = [ORIGINS[k].short.toLowerCase()];
+for (const k of Object.keys(ORIGINS)) if (!ORIGIN_ALIASES[k] && !['dehradunAir', 'local', 'other', 'trainHub', 'busHub', 'reach'].includes(k)) ORIGIN_ALIASES[k] = [ORIGINS[k].short.toLowerCase()];
 
-export const STAYS = { tapovan: 'Tapovan', lj: 'Laxman Jhula', rj: 'Ram Jhula', shivpuri: 'Shivpuri riverside camp' };
+export const STAYS = {
+  tapovan: 'Tapovan', lj: 'Laxman Jhula', rj: 'Ram Jhula', shivpuri: 'Shivpuri riverside camp',
+  swarg: 'Swarg Ashram', munikireti: 'Muni Ki Reti', city: 'Rishikesh town (bus stand area)', station: 'Yog Nagari railway station area', aiims: 'AIIMS / Virbhadra',
+  raiwala: 'Raiwala', jonk: 'Jonk', phoolchatti: 'Phool Chatti', neelkanth: 'Neelkanth', byasi: 'Byasi', kaudiyala: 'Kaudiyala', brahmpuriCamp: 'Brahmpuri camp',
+  haridwarStay: 'Haridwar (staying there)', dehradunStay: 'Dehradun (staying there)', mussoorieStay: 'Mussoorie (staying there)', otherStay: 'Somewhere else in Rishikesh',
+};
+// Names people use for where they stay, longest first when matching
+export const STAY_ALIASES = {
+  tapovan: ['tapovan', 'tapoban'], lj: ['laxman jhula', 'lakshman jhula', 'laxmanjhula', 'lakshmanjhula'], rj: ['ram jhula', 'ramjhula', 'parmarth', 'triveni ghat'],
+  shivpuri: ['shivpuri'], swarg: ['swarg ashram', 'swargashram', 'swarg'], munikireti: ['muni ki reti', 'munikireti'], city: ['rishikesh town', 'rishikesh city', 'bus stand', 'isbt', 'main market'],
+  station: ['railway station', 'yog nagari', 'yognagari'], aiims: ['aiims', 'virbhadra'], raiwala: ['raiwala'], jonk: ['jonk'], phoolchatti: ['phool chatti', 'phoolchatti'],
+  neelkanth: ['neelkanth', 'neelkanth road'], byasi: ['byasi', 'beasi'], kaudiyala: ['kaudiyala', 'kodiyala'], brahmpuriCamp: ['brahmpuri'], haridwarStay: ['haridwar'],
+  dehradunStay: ['dehradun'], mussoorieStay: ['mussoorie'],
+};
+export const STAY_LIST = Object.entries(STAY_ALIASES).flatMap(([k, ns]) => ns.map((n) => [n, k])).sort((a, b) => b[0].length - a[0].length);
 
 // Base activities. s/e = start/end place, d = minutes, sl = fixed slots, win = opening window
 export const ACTIVITIES = {
