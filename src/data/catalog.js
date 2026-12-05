@@ -1,3 +1,4 @@
+import { PLACE_ACTS } from './places.js';
 // Sample data for the prototype. Operator names, prices and drive times are illustrative.
 // Bungee pickup times and the 12–45 yrs / 40–110 kg limits follow Jumpin Heights' published details.
 
@@ -122,6 +123,9 @@ export const ACTIVITIES = {
   aarti: { cat: 'aarti', name: 'Ganga Aarti', s: 'rj', e: 'rj', d: 75, sl: ['17:45'], op: 'free', p: 0, inc: 'Arrive early for a spot on the steps' },
   camp: { cat: 'camp', name: 'Riverside camp dinner & bonfire', s: 'shivpuri', e: 'shivpuri', d: 150, sl: ['19:00'] },
 };
+
+// The other destinations' activities, so names, durations and trip check-ins work for them too
+for (const [k, a] of Object.entries(PLACE_ACTS)) ACTIVITIES[k] = { ...a, s: null, e: null };
 
 // Operator options for the same activity. op: own | partner | free. vid: 0 included, number extra, null none
 export const OPTIONS = {

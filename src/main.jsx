@@ -12,15 +12,17 @@ import './styles.css';
 // #/plan/:id  customer's editable plan (from the console)
 const route = () => (location.hash.match(/^#\/(chat|live|console|plan)/) || [])[1] || '';
 
+// First screen: who are you?
 function Landing() {
   return (
-    <div className="cust">
-      <div className="cust-card landing fade-in">
-        <div className="cust-brand"><span className="mark"><Icon name="route" size={22} /></span><div><b>TripFlow</b><small>for Ganga Adventures (made-up operator) · The Next Bet × bucketlistt</small></div></div>
-        <h1>Every enquiry answered, every seat checked.</h1>
-        <a className="land-btn primary" href="#/chat"><Icon name="chat" size={22} /><span><b>I’m a customer</b><small>Ask about prices, seats or plan a trip</small></span></a>
-        <a className="land-btn" href="#/live"><Icon name="ticket" size={22} /><span><b>Operator screen</b><small>Every enquiry, what was promised, what’s open</small></span></a>
-        <a className="land-btn" href="#/console"><Icon name="route" size={22} /><span><b>Full console demo</b><small>Plan builder, inbox, AI calls</small></span></a>
+    <div className="start">
+      <div className="start-in fade-in">
+        <div className="brandline"><span className="mark"><Icon name="route" size={20} /></span>TripFlow × bucketlistt</div>
+        <h1>Your <em>bucket list</em>,<br />booked in one chat.</h1>
+        <p>Rishikesh · Mussoorie · Manali · Jaipur · Goa</p>
+        <a className="role primary" href="#/chat"><span className="big-emoji">🎒</span><span><b>I’m a traveller</b><small>Explore the 3D map, chat, check live seats, book</small></span></a>
+        <a className="role" href="#/live"><span className="big-emoji">🧑‍✈️</span><span><b>I run an activity business</b><small>See your enquiries, promises, holds and seats</small></span></a>
+        <p className="tiny">Built by team avengers for The Next Bet. Operators are sample businesses and no payments are taken. <a href="#/console" style={{ color: 'inherit' }}>Full console demo</a></p>
       </div>
     </div>
   );

@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { SEED_FAQS } from '../data/catalog.js';
-import { OPERATOR, startCall, turn, profileOf, suggestions, dueCheckins, journeySteps } from '../lib/chatAgent.js';
+import { RULES } from '../lib/chatAgent.js';
+import { briefing } from '../lib/live.js';
+import { loadKB, answerFromKnowledge, isKnowledgeGap, gapReply, smartQuestions } from '../lib/knowledge.js';
+import { Briefing, TruthReceipt, Checklist, PlanB } from './TripCards.jsx';
+import { OPERATOR, setOperator, startCall, turn, profileOf, suggestions, dueCheckins, journeySteps } from '../lib/chatAgent.js';
+import { startPlaceCall, turnPlace, placeSuggestions } from '../lib/placeAgent.js';
+import { DESTINATIONS } from '../data/places.js';
+import { vibeFor, helloVibe } from '../lib/vibe.js';
+import Explore from './Explore.jsx';
+import { loadInventory } from '../lib/db.js';
 import { rpc, sendEmailCode, verifyEmailCode, refreshSession, setAuthToken } from '../lib/db.js';
 import { LANGS } from '../lib/callAgent.js';
 import { rupees, fmtTime, toMin, shortName } from '../lib/planner.js';
@@ -44,6 +53,11 @@ export default function CustomerChat() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
+  const [place, setPlace] = useState(() => (DESTINATIONS[store.get('tf-place')] ? store.get('tf-place') : 'rishikesh'));
+  const [vibe, setVibe] = useState(() => store.get('tf-vibe') !== 'off');
+  const vibeRef = useRef(vibe); vibeRef.current = vibe;
+  const [brief, setBrief] = useState(null), [briefLoading, setBriefLoading] = useState(false);
+  const [inv, setInv] = useState({}), [planB, setPlanB] = useState(false);
   const lastId = useRef(0), end = useRef(null), callRef = useRef(null), custRef = useRef(null);
   callRef.current = call;
 
@@ -74,7 +88,7 @@ export default function CustomerChat() {
       const mail = email.trim().toLowerCase();
       store.set('tf-email', mail); store.set('tf-name', name.trim());
       const s = await sessionFor(mail);
-      if (s) { setBusy(false); return begin(false, s); }
+      if (s) { setAuthToken(s.token); setBusy(false); setStage('explore'); return; }
       await sendEmailCode(mail, { name: name.trim(), phone: cleanPhone(phone) });
       setCode(''); setWait(60); setStage('otp');
     } catch (e) { setErr(e.message); }
@@ -86,7 +100,7 @@ export default function CustomerChat() {
     setErr(''); setBusy(true);
     try {
       const s = await verifyEmailCode(email.trim().toLowerCase(), c);
-      saveSession(s); setBusy(false); return begin(false, s);
+      saveSession(s); setAuthToken(s.token); setBusy(false); setStage('explore'); return;
     } catch (e) { setErr(e.message); }
     setBusy(false);
   }
@@ -97,9 +111,14 @@ export default function CustomerChat() {
     catch (e) { setErr(e.message); }
     setBusy(false);
   }
+  // Already signed in on this phone: straight to the map
+  useEffect(() => {
+    if (checkForm()) return;
+    sessionFor(email.trim()).then((s) => { if (s) { setAuthToken(s.token); setStage((st) => (st === 'login' ? 'explore' : st)); } }).catch(() => {});
+  }, []);
   // Keep the sign-in fresh while the chat is open (tokens last an hour)
   useEffect(() => {
-    if (stage !== 'chat') return;
+    if (stage !== 'chat' && stage !== 'explore') return;
     const id = setInterval(async () => {
       const s = readSession(); if (!s?.refresh || s.expires - Date.now() > 10 * 60000) return;
       const n = await refreshSession(s.refresh).catch(() => null);
@@ -135,7 +154,23 @@ export default function CustomerChat() {
   }
   useEffect(() => { if (!conv) return; const id = setInterval(() => checkin(false), 30000); checkin(false); return () => clearInterval(id); }, [conv, call?.journey?.stage]);
 
-  async function begin(fresh = false, session = null) {
+  const placeProfile = (c, ph) => ({ ...(custRef.current?.profile || {}), phone: ph, name: c.state.name || null, lang: c.lang, ...(c.meta.fields.size ? { size: c.state.size } : {}) });
+  const profileFor = (c, ph) => (c.kind === 'place' ? placeProfile(c, ph) : profileOf(c, ph));
+  const memeMsg = (line) => ({ id: 'v' + Date.now() + Math.random(), who: 'meme', text: line });
+
+  // Live briefing (weather per slot + drive time from the hotel) whenever a plan or booking is on screen
+  const planItems = call?.quote?.items?.filter((i) => i.seats) || [];
+  const planKey = (call?.phase === 'confirm' || call?.phase === 'done') ? JSON.stringify(planItems.map((i) => [i.activity, i.day, i.time])) + '|' + (call?.state?.stay || '') : '';
+  useEffect(() => {
+    if (!planKey || !planItems.length) { setBrief(null); return; }
+    let live = true; setBriefLoading(true);
+    const stay = call.kind === 'place' ? call.state.stay : planItems[0]?.from;
+    briefing(planItems, stay).then((b) => { if (live) setBrief(b); }).catch(() => {}).finally(() => live && setBriefLoading(false));
+    loadInventory().then((x) => live && setInv(x)).catch(() => {});
+    return () => { live = false; };
+  }, [planKey]);
+
+  async function begin(fresh = false, session = null, where = place) {
     setErr('');
     const p = cleanPhone(phone);
     const bad = checkForm(); if (bad) { setErr(bad); setStage('login'); return; }
@@ -144,7 +179,12 @@ export default function CustomerChat() {
       const s = session || await sessionFor(email.trim());
       if (!s) { setStage('login'); throw new Error('Please verify your email again.'); }
       setAuthToken(s.token);
-      const r = await rpc('tf_start_verified', { p_phone: p, p_name: name.trim() }, s.token);
+      const d = DESTINATIONS[where];
+      setPlace(where); store.set('tf-place', where);
+      setOperator({ name: d.operator.name, place: d.operator.base, hours: d.operator.hours, dest: where });
+      loadKB(where);
+      setPlanB(false); setBrief(null);
+      const r = await rpc('tf_start_verified', { p_phone: p, p_name: name.trim(), p_place: where }, s.token);
       custRef.current = r.customer; store.set('tf-phone', r.customer.phone); store.set('tf-lang-chat', lang);
       const profile = r.customer.profile || {};
       if (!fresh && r.conversation?.state) {
@@ -153,11 +193,16 @@ export default function CustomerChat() {
         lastId.current = r.messages.length ? r.messages[r.messages.length - 1].id : 0;
         setMsgs([...r.messages.map((m) => ({ id: m.id, who: m.who, text: m.text })), { id: 'wb', who: 'system', text: `Welcome back${r.customer.name ? ', ' + r.customer.name : ''}. Carry on where you left off.` }]);
       } else {
-        let c = startCall({ profile: { ...profile, lang }, phone: p, lang, returning: !!profile.name, base: BASE(), name: name.trim() });
-        if (!profile.name && name.trim()) { c.state.name = name.trim(); c.meta.fields.name = { src: 'profile', quote: 'entered at start' }; c.order = c.order.filter((k) => k !== 'name'); }
-        const id = await rpc('tf_new_conversation', { p_customer: r.customer.id, p_state: c, p_lang: c.lang });
-        const last = await rpc('tf_save', { p_conv: id, p_state: c, p_status: 'open', p_lang: c.lang, p_profile: profileOf(c, p), p_messages: c.says.map((x) => ({ who: 'ai', text: x })), p_promises: [], p_tickets: [] });
-        lastId.current = last; setConv(id); setCall(c); setMsgs(c.says.map((x, i) => ({ id: 'a' + i, who: 'ai', text: x })));
+        let c;
+        if (where === 'rishikesh') {
+          c = startCall({ profile: { ...profile, lang }, phone: p, lang, returning: !!profile.name && !!profile.stay, base: BASE(), name: name.trim() });
+          if (!profile.name && name.trim()) { c.state.name = name.trim(); c.meta.fields.name = { src: 'profile', quote: 'entered at start' }; c.order = c.order.filter((k) => k !== 'name'); }
+        } else c = startPlaceCall({ place: where, profile: { ...profile, lang }, lang, name: name.trim(), phone: p });
+        const hi = vibeRef.current ? helloVibe() : null;
+        const opening = [...(hi ? [hi] : []), ...c.says];
+        const id = await rpc('tf_new_conversation', { p_customer: r.customer.id, p_state: c, p_lang: c.lang, p_place: where });
+        const last = await rpc('tf_save', { p_conv: id, p_state: c, p_status: 'open', p_lang: c.lang, p_profile: profileFor(c, p), p_messages: opening.map((x) => ({ who: 'ai', text: x })), p_promises: [], p_tickets: [] });
+        lastId.current = last; setConv(id); setCall(c); setMsgs([...(hi ? [memeMsg(hi)] : []), ...c.says.map((x, i) => ({ id: 'a' + i, who: 'ai', text: x }))]);
       }
       setStage('chat');
     } catch (e) { setErr(e.message); }
@@ -169,12 +214,28 @@ export default function CustomerChat() {
     setText(''); setBusy(true);
     setMsgs((M) => [...M, { id: 'c' + Date.now(), who: 'customer', text: t }]);
     try {
-      const r = await turn(callRef.current, t, { faqs: SEED_FAQS, conversationId: conv });
+      const prev = callRef.current;
+      // 1. Small details (lockers, washrooms, parking, weather policy…) from the knowledge base
+      const known = !RULES.some(([, re]) => re.test(t)) ? answerFromKnowledge(t, place) : null;
+      if (known) {
+        const lastAsk = [...msgs].reverse().find((m) => m.who === 'ai' && /\?$/.test(m.text.trim()))?.text;
+        const out = [known.text, ...(prev.phase === 'collect' && lastAsk ? [lastAsk] : [])];
+        for (const [i, x] of out.entries()) { await new Promise((ok) => setTimeout(ok, i ? 350 : 150)); setMsgs((M) => [...M, { id: 'k' + Date.now() + i, who: 'ai', text: x }]); }
+        const last = await rpc('tf_save', { p_conv: conv, p_state: prev, p_status: prev.phase === 'done' && prev.outcome === 'booked' ? 'booked' : 'open', p_lang: prev.lang, p_profile: null,
+          p_messages: [{ who: 'customer', text: t }, ...out.map((x) => ({ who: 'ai', text: x }))], p_promises: [{ kind: 'info', text: known.text }], p_tickets: [] });
+        if (last > lastId.current) lastId.current = last;
+        setBusy(false); return;
+      }
+      let r = await (prev.kind === 'place' ? turnPlace : turn)(prev, t, { faqs: SEED_FAQS, conversationId: conv });
+      // 2. A question nobody has answered yet: don't guess, ask the team, learn the answer
+      if (isKnowledgeGap(t, prev, r)) r = { ...r, call: { ...r.call, says: [gapReply(place, prev.lang)] }, tickets: [{ reason: 'question', question: t }] };
       const said = r.call.says || [];
+      const meme = vibeRef.current ? vibeFor(prev, r, t) : null;
       setCall(r.call);
+      if (meme) { await new Promise((ok) => setTimeout(ok, 150)); setMsgs((M) => [...M, memeMsg(meme)]); }
       for (const [i, x] of said.entries()) { await new Promise((ok) => setTimeout(ok, i ? 350 : 150)); setMsgs((M) => [...M, { id: 'a' + Date.now() + i, who: 'ai', text: x }]); }
-      const last = await rpc('tf_save', { p_conv: conv, p_state: r.call, p_status: r.status, p_lang: r.call.lang, p_profile: profileOf(r.call, custRef.current?.phone),
-        p_messages: [{ who: 'customer', text: t }, ...said.map((x) => ({ who: 'ai', text: x }))], p_promises: r.promises, p_tickets: r.tickets });
+      const last = await rpc('tf_save', { p_conv: conv, p_state: r.call, p_status: r.status, p_lang: r.call.lang, p_profile: profileFor(r.call, custRef.current?.phone),
+        p_messages: [{ who: 'customer', text: t }, ...(meme ? [{ who: 'ai', text: meme }] : []), ...said.map((x) => ({ who: 'ai', text: x }))], p_promises: r.promises, p_tickets: r.tickets });
       if (last > lastId.current) lastId.current = last;
     } catch (e) {
       setMsgs((M) => [...M, { id: 'e' + Date.now(), who: 'system', text: 'Connection problem, please send that again.' }]);
@@ -196,9 +257,9 @@ export default function CustomerChat() {
   if (stage === 'login') return (
     <div className="cust">
       <div className="cust-card fade-in">
-        <div className="cust-brand"><span className="mark"><Icon name="route" size={22} /></span><div><b>{OPERATOR.name}</b><small>Rafting · bungee · camping · {OPERATOR.place}</small></div></div>
-        <h1>Plan and book your Rishikesh trip in 2 minutes</h1>
-        <p className="muted">Chat with our booking assistant. It checks live seats, gives exact prices, and hands safety or refund questions to our team.</p>
+        <div className="cust-brand"><span className="mark"><Icon name="route" size={22} /></span><div><b>TripFlow</b><small>Rishikesh · Mussoorie · Manali · Jaipur · Goa</small></div></div>
+        <h1>Your bucket list, booked in a chat</h1>
+        <p className="muted">Pick a place on the map, tell the assistant what you want, and it checks live seats and gives exact prices. Safety or refund questions go straight to the operator’s team.</p>
         <form onSubmit={(e) => { e.preventDefault(); requestCode(); }} className="cust-form">
           <label className="field"><span>Your name</span><input value={name} onChange={(e) => { setName(e.target.value.replace(/[^\p{L} .'-]/gu, '').slice(0, 40)); setErr(''); }} placeholder="e.g. Riya Sharma" autoComplete="name" maxLength={40} required /></label>
           <label className="field"><span>Mobile number</span>
@@ -237,17 +298,22 @@ export default function CustomerChat() {
     </div>
   );
 
-  const chips = suggestions(call);
+  if (stage === 'explore') return <Explore name={name} onPick={(pl) => { setMsgs([]); setCall(null); setConv(null); begin(false, null, pl); setStage('loading'); }} onSignOut={signOut} />;
+  if (stage === 'loading') return (
+    <div className="cust"><div className="cust-card fade-in center"><p className="typing"><i /><i /><i /></p><p className="muted">Connecting you to {DESTINATIONS[place].operator.name}…</p>{err && <><p className="note-warn">{err}</p><button className="btn" onClick={() => setStage('explore')}>Back to the map</button></>}</div></div>
+  );
+
+  const chips = [...new Set([...(call?.kind === 'place' ? placeSuggestions(call) : suggestions(call)), ...smartQuestions(call)])].slice(0, 6);
   return (
     <div className="cust chat">
       <header className="cust-head">
-        <span className="mark"><Icon name="route" size={18} /></span>
-        <div><b>{OPERATOR.name}</b><small>{busy ? 'typing…' : `Booking assistant · you: +91 ${String(custRef.current?.phone || phone).replace(/(\d{5})(\d{5})/, '$1 $2')}`}</small></div>
+        <button className="btn ghost sm back" onClick={() => setStage('explore')} aria-label="Back to places"><Icon name="back" size={16} />Places</button>
+        <div><b>{OPERATOR.name}</b><small>{busy ? 'typing…' : <><span className="dest-badge">{DESTINATIONS[place].emoji} {DESTINATIONS[place].name}</span> · +91 {String(custRef.current?.phone || phone).replace(/(\d{5})(\d{5})/, '$1 $2')}</>}</small></div>
+        <button className="vibe-toggle" aria-pressed={vibe} onClick={() => { const v = !vibe; setVibe(v); store.set('tf-vibe', v ? 'on' : 'off'); }} title="Desi meme replies">{vibe ? '😎 Desi mode' : '🙂 Normal'}</button>
         <div className="langpick sm" role="group" aria-label="Language">{Object.entries(LANGS).map(([k, L]) => <button key={k} aria-pressed={(call?.lang || lang) === k} onClick={() => switchLang(k)}>{L.label}</button>)}</div>
-        <button className="btn ghost sm" onClick={signOut} title="Sign out">Sign out</button>
       </header>
       <main className="cust-msgs" aria-live="polite">
-        {msgs.map((m) => m.who === 'system' ? <p key={m.id} className="csys">{m.text}</p> : (
+        {msgs.map((m) => m.who === 'system' ? <p key={m.id} className="csys">{m.text}</p> : m.who === 'meme' ? <div key={m.id} className="cmsg meme"><p>{m.text}</p></div> : (
           <div key={m.id} className={`cmsg ${m.who}`}>
             {m.who === 'human' && <small>Team · {OPERATOR.name}</small>}
             <p>{m.text}</p>
@@ -258,6 +324,10 @@ export default function CustomerChat() {
             <b>Your plan · seats checked just now</b>
             <ul>{call.quote.items.filter((i) => i.seats).map((i, n) => <li key={n}><span>{shortName(i.activity)}</span><span>{new Date(i.day + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} · {fmtTime(toMin(i.time))}</span><span>× {i.seats}</span></li>)}</ul>
             <div className="row between"><span>Total <b>{rupees(call.quote.total)}</b></span><button className="btn primary sm" onClick={() => send('Yes, hold it')}>Hold my seats</button></div>
+            <TruthReceipt items={call.quote.items} total={call.quote.total} />
+            <Briefing brief={brief} loading={briefLoading && !brief} />
+            <PlanB items={planItems} inv={inv} brief={brief} onAsk={send} forced={planB} onClose={() => setPlanB(false)} />
+            {!planB && <button className="link-btn" onClick={() => setPlanB(true)}>Demo: what if it rains? →</button>}
           </div>
         )}
         {call?.booking && call.phase === 'done' && (
@@ -270,7 +340,15 @@ export default function CustomerChat() {
                   <span className="tsteps">{it.steps.map((st) => <i key={st.k} className={st.done ? 'on' : ''} title={{ leave: 'Left for it', arrive: 'Reached', after: 'Done and rated' }[st.k]}>{{ leave: 'On the way', arrive: 'Reached', after: 'Done' }[st.k]}</i>)}</span></li>
               ))}</ol>
             )}
-            {call.journey && call.journey.stage !== 'complete' && <button className="link-btn" onClick={() => checkin(true)} disabled={busy}>Demo: skip to the next trip moment →</button>}
+            {call.journey && call.journey.stage !== 'complete' && <>
+              <Briefing brief={brief} loading={briefLoading && !brief} />
+              <Checklist items={call.quote?.items || call.journey.items} bookingId={call.booking.id} />
+              <PlanB items={planItems} inv={inv} brief={brief} onAsk={send} forced={planB} onClose={() => setPlanB(false)} />
+              <div className="row wrap">
+                <button className="link-btn" onClick={() => checkin(true)} disabled={busy}>Demo: skip to the next trip moment →</button>
+                {!planB && <button className="link-btn" onClick={() => setPlanB(true)}>Demo: what if it rains? →</button>}
+              </div>
+            </>}
           </div>
         )}
         {busy && <div className="cmsg ai"><p className="typing"><i /><i /><i /></p></div>}

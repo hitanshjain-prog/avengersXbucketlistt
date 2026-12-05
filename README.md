@@ -7,6 +7,22 @@
 
 Made-up operator (**Ganga Adventures, Rishikesh**) and made-up data. No real payments.
 
+## What a visitor sees
+
+1. **Who are you?** Traveller or activity business.
+2. **Traveller:** sign in with name, 10-digit mobile and an email code → a **3D map of India** (drag to turn) with 5 destinations: Rishikesh, Mussoorie, Manali, Jaipur, Goa → tap one to see its activities and prices → chat with that destination's operator. Live seats, exact prices, holds, and a trip companion until the last activity is done.
+3. **Desi mode** (on by default, one tap to turn off): GenZ Hindi meme lines on top of replies (“Kitne aadmi the?”, “Mogambo khush hua!”, “Moye moye”). Never on safety, health, refund or complaint messages; facts always come from the assistant underneath.
+4. **Operator:** PIN opens only their own business: their enquiries, what was promised, open tickets, holds and their seat board.
+
+5. **Live adventure briefing** under every plan: real hourly forecast for each slot (Open-Meteo), real drive time from the customer's hotel to the meeting point (OpenStreetMap + OSRM) and a leave-by time. Free public services, no API keys.
+6. **Truth receipt** (every rupee, what's included and what isn't), **packing checklist** after booking, and **Plan B** (other days with seats, a less weather-dependent swap, or the team) when the forecast is bad.
+7. **Self-improving knowledge base**: small details (lockers, washrooms, spectators, glasses, parking, payment…) answered from the operator's facts; anything unknown becomes a "couldn't answer" ticket, the operator answers once, and every future customer gets that verified answer.
+8. **Operator Growth Centre**: empty seats in the next 3 days and the money at stake, why enquiries didn't book, follow-up drafts for people who saw a price, and a WhatsApp + Instagram campaign draft for the emptiest slot (approve and copy; nothing is sent automatically).
+
+Not built yet (needs paid API keys and a server function): Google Search answers and a full LLM (Gemini) brain.
+
+Operators are made-up sample businesses; destinations are ones bucketlistt lists. No payments are taken.
+
 ## Backend
 
 Supabase (Postgres + Auth). Tables, functions, security rules, seed data and the email one-time code setup are in [`supabase/`](supabase/README.md). Customers verify their email with a 6-digit code before chatting, and can only see their own chats.

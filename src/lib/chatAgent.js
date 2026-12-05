@@ -39,6 +39,14 @@ function checkpointText(j, cp, L) {
     kayak: ['quick-dry clothes, a spare set and sandals with a back strap', 'जल्दी सूखने वाले कपड़े, एक जोड़ी और, पट्टे वाली चप्पल', 'quick-dry kapde, extra set aur strap wali chappal'],
     bungee: ['comfortable clothes, closed shoes and a photo ID; eat light', 'आरामदायक कपड़े, बंद जूते और फोटो ID; हल्का खाएँ', 'comfortable kapde, band joote aur photo ID; halka khana'],
     swing: ['comfortable clothes, closed shoes and a photo ID; eat light', 'आरामदायक कपड़े, बंद जूते और फोटो ID; हल्का खाएँ', 'comfortable kapde, band joote aur photo ID; halka khana'],
+    paragliding: ['closed shoes, a windcheater and a photo ID; eat light', 'बंद जूते, विंडचीटर और फोटो ID; हल्का खाएँ', 'band joote, windcheater aur photo ID; halka khana'],
+    parasailing: ['swimwear or quick-dry clothes, sunscreen and a photo ID', 'जल्दी सूखने वाले कपड़े, सनस्क्रीन और फोटो ID', 'quick-dry kapde, sunscreen aur photo ID'],
+    jetski: ['swimwear or quick-dry clothes, sunscreen and a photo ID', 'जल्दी सूखने वाले कपड़े, सनस्क्रीन और फोटो ID', 'quick-dry kapde, sunscreen aur photo ID'],
+    scuba: ['swimwear, a towel and a photo ID; no heavy meal before', 'स्विमवियर, तौलिया और फोटो ID; पहले भारी खाना नहीं', 'swimwear, towel aur photo ID; pehle heavy khana nahi'],
+    zipline: ['closed shoes and comfortable clothes', 'बंद जूते और आरामदायक कपड़े', 'band joote aur comfortable kapde'],
+    atv: ['closed shoes, sunglasses and a photo ID', 'बंद जूते, धूप का चश्मा और फोटो ID', 'band joote, sunglasses aur photo ID'],
+    balloon: ['a warm layer (dawn is cold), a cap and a photo ID', 'गरम कपड़ा, टोपी और फोटो ID', 'garam layer, cap aur photo ID'],
+    safari: ['a warm layer, a cap and a photo ID; earth-tone clothes help', 'गरम कपड़ा, टोपी और फोटो ID', 'garam layer, cap aur photo ID'],
     camp: ['a warm layer, a torch and mosquito repellent', 'गरम कपड़ा, टॉर्च और मच्छर भगाने वाली क्रीम', 'garam kapda, torch aur mosquito repellent'],
     sunrise: ['a warm jacket; it is cold before dawn', 'गरम जैकेट; सुबह ठंड होती है', 'garam jacket; subah thand hoti hai'],
   }[cat] || ['comfortable clothes, water and a photo ID', 'आरामदायक कपड़े, पानी और फोटो ID', 'comfortable kapde, paani aur photo ID'];
@@ -73,18 +81,20 @@ export function dueCheckins(call, { now = Date.now(), force = false } = {}) {
 }
 export const journeySteps = (j) => j ? j.items.map((it, i) => ({ label: nice(it), day: it.day, steps: ['leave', 'arrive', 'after'].map((k) => ({ k, done: !!j.checkpoints.find((c) => c.kind === k && c.item === i)?.done || (k === 'arrive' && j.reached?.includes(i)) })) })) : [];
 
-export const OPERATOR = { name: 'Ganga Adventures', place: 'Tapovan, Rishikesh', hours: '7 am – 9 pm' };
+// The operator the customer is talking to (changes with the destination they pick)
+export const OPERATOR = { name: 'Ganga Adventures', place: 'Tapovan, Rishikesh', hours: '7 am – 9 pm', dest: 'rishikesh' };
+export const setOperator = (o) => Object.assign(OPERATOR, o);
 const ASK_KEYS = ['start', 'days', 'origin', 'stay', 'size', 'interests', 'budget'];
 
 // What goes to a person, never answered by the AI
-const RULES = [
+export const RULES = [
   ['safety', /\b(safe|safety|risk|danger|accident|drown|swim|swimmer|life ?jacket|helmet|injur|died|death)\w*/i],
   ['health', /\b(health|medical|heart|bp|blood pressure|asthma|diabet|pregnan|surgery|knee|back pain|spine|epilep|disab|wheelchair|medicine|\d{2,3}\s*kg|weight limit|overweight|age limit|too old|senior)\w*/i],
   ['refund', /\b(refund|cancel|money back|charged|deduct|chargeback|reschedul)\w*/i],
   ['complaint', /\b(complain|complaint|rude|cheat|fraud|scam|bad experience|worst)\w*/i],
   ['person', /\b(talk|speak|connect|call)\b[^.?!]*\b(human|person|someone|agent|manager|staff|team|owner)\b|\b(real person|human being|insaan|kisi se baat|call me)\b/i],
 ];
-const HANDOVER = {
+export const HANDOVER = {
   en: (r) => `${r === 'person' ? 'Sure.' : 'That’s one our team should answer, not me.'} I’ve passed it on, and someone will reply right here shortly.`,
   hi: () => 'यह सवाल हमारी टीम ही जवाब देगी। मैंने उन्हें भेज दिया है, वे जल्द यहीं जवाब देंगे।',
   hg: () => 'Ye sawaal hamari team hi answer karegi. Maine unhe bhej diya hai, wo jaldi yahin reply karenge.',
@@ -101,7 +111,7 @@ const optionFor = (k) => { const L = OPTIONS[k] || []; return L.find((o) => o.op
 const label = (k, L) => (L === 'hi' ? HI_ACT[shortName(k)] || shortName(k) : ACTIVITIES[k].name.replace(' · ', ', '));
 const matchActs = (text) => {
   const cats = Object.keys(KEYWORDS).filter((c) => KEYWORDS[c].test(text));
-  return Object.keys(ACTIVITIES).filter((k) => cats.includes(catOf(k)));
+  return Object.keys(ACTIVITIES).filter((k) => !ACTIVITIES[k].place && cats.includes(catOf(k)));
 };
 
 function priceAnswer(text, c) {

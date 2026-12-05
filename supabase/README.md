@@ -20,7 +20,8 @@ Browser (Vercel)  ──►  Supabase Auth   /auth/v1/otp, /auth/v1/verify     e
 | `holds` | seats held for a customer for 2 hours (TF-xxxx), then released automatically |
 | `promises` | everything the assistant told the customer: prices, availability, quotes, holds, hand-overs |
 | `tickets` | safety, health, refund, complaint and "talk to a person" questions handed to the team |
-| `settings` | operator PIN |
+| `operators` | one made-up operator per destination (Rishikesh, Mussoorie, Manali, Jaipur, Goa) and its PIN |
+| `settings` | old single operator PIN (kept for history) |
 
 ## Functions
 
@@ -30,12 +31,13 @@ Browser (Vercel)  ──►  Supabase Auth   /auth/v1/otp, /auth/v1/verify     e
 | `tf_start_verified(phone, name)` | signed-in customer | finds or creates the customer, links the verified email, returns the open chat |
 | `tf_new_conversation`, `tf_save`, `tf_since` | signed-in customer, own chats only | start a chat, save turns / promises / tickets, fetch team replies |
 | `tf_hold`, `tf_release` | signed-in customer, own chats only | hold seats all-or-nothing (raises `FULL:…` if a slot filled up), give them back |
-| `tf_op_overview`, `tf_op_conversation`, `tf_op_reply`, `tf_op_resolve`, `tf_op_confirm` | operator, with PIN | operator screen: every enquiry, transcript, promises, tickets, holds; reply, resolve, confirm |
+| `tf_op_overview`, `tf_op_conversation`, `tf_op_reply`, `tf_op_resolve`, `tf_op_confirm`, `tf_op_slots` | operator, with their PIN | operator screen for **their destination only**: enquiries, transcript, promises, tickets, holds, seats; reply, resolve, confirm. 20 wrong PINs in 10 minutes locks sign-in for a while |
 
 Rules the database enforces, not just the app:
 - a chat can only start after the email code is verified;
 - one mobile number stays with one email, so nobody can open someone else's chat by typing their number;
 - a customer can only read and write their own conversations;
+- each chat and each seat belongs to one destination, and an operator's PIN only opens that destination;
 - seats can't be oversold: holds are checked and taken in one step.
 
 ## Set up from scratch
