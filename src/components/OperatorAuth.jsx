@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { rpc, sendEmailCode, verifyEmailCode, googleSignIn, readSavedSession, refreshSession } from '../lib/db.js';
+import { rpc, sendEmailCode, verifyEmailCode, googleSignIn, googleEnabled, readSavedSession, refreshSession } from '../lib/db.js';
 import { DESTINATIONS } from '../data/places.js';
 import Icon from './Icon.jsx';
 
@@ -12,6 +12,8 @@ const G = () => (
 
 // Operator sign-in: PIN for every day, or create an account (Google / email code) and set your own PIN
 export default function OperatorAuth({ onPin, err: pinErr, pin, setPin }) {
+  const [gOn, setGOn] = useState(false);
+  useEffect(() => { googleEnabled().then(setGOn); }, []);
   const [mode, setMode] = useState(() => (/signup/.test(location.hash) ? 'create' : 'pin'));
   const [session, setSession] = useState(null), [account, setAccount] = useState(null);
   const [email, setEmail] = useState(store.get('tf-email') || ''), [code, setCode] = useState(''), [sent, setSent] = useState(false);
@@ -78,8 +80,8 @@ export default function OperatorAuth({ onPin, err: pinErr, pin, setPin }) {
         <>
           <h1>Create your operator account</h1>
           <p className="muted">Step 1 of 2 · sign in so the account is really yours.</p>
-          <button className="btn full big g-btn" onClick={() => googleSignIn('#/live?signup')}><G /> Continue with Google</button>
-          <div className="or"><span>or use an email code</span></div>
+          {gOn && <button className="btn full big g-btn" onClick={() => googleSignIn('#/live?signup')}><G /> Continue with Google</button>}
+          {gOn && <div className="or"><span>or use an email code</span></div>}
           <div className="cust-form">
             <label className="field"><span>Work email</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} placeholder="you@business.com" autoComplete="email" disabled={sent} /></label>
             {sent && <label className="field"><span>Code from the email</span><input className="otp" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" /></label>}

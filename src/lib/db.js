@@ -62,6 +62,16 @@ export async function refreshSession(refresh) {
 }
 
 // ---- Google sign-in (Supabase OAuth). Needs the Google provider switched on in Supabase Auth. ----
+// Is Google sign-in switched on in Supabase? (Hide the button if not, so nobody gets stuck.)
+let googleOn = null;
+export async function googleEnabled() {
+  if (googleOn !== null) return googleOn;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: KEY } });
+    googleOn = r.ok ? !!(await r.json())?.external?.google : false;
+  } catch { googleOn = false; }
+  return googleOn;
+}
 export function googleSignIn(afterHash) {
   try { localStorage.setItem('tf-after-login', afterHash || location.hash || '#/'); } catch { /* private mode */ }
   location.href = `${SUPABASE_URL}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(location.origin + location.pathname)}`;

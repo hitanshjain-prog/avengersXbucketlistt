@@ -10,9 +10,11 @@ import { startPlaceCall, turnPlace, placeSuggestions } from '../lib/placeAgent.j
 import { DESTINATIONS } from '../data/places.js';
 import { vibeFor, helloVibe } from '../lib/vibe.js';
 import Explore from './Explore.jsx';
+import PlanGuide from './PlanGuide.jsx';
+import { guideActs } from '../lib/plans.js';
 import Bucky from './Bucky.jsx';
 import { loadInventory } from '../lib/db.js';
-import { rpc, sendEmailCode, verifyEmailCode, refreshSession, setAuthToken, googleSignIn } from '../lib/db.js';
+import { rpc, sendEmailCode, verifyEmailCode, refreshSession, setAuthToken, googleSignIn, googleEnabled } from '../lib/db.js';
 import { LANGS } from '../lib/callAgent.js';
 import { rupees, fmtTime, toMin, shortName } from '../lib/planner.js';
 import Icon from './Icon.jsx';
@@ -41,6 +43,8 @@ const store = { get: (k) => { try { return localStorage.getItem(k); } catch { re
 
 // What a customer sees on their phone: a chat with the operator's booking assistant
 export default function CustomerChat() {
+  const [gOn, setGOn] = useState(false);
+  useEffect(() => { googleEnabled().then(setGOn); }, []);
   const [stage, setStage] = useState('login');
   const [phone, setPhone] = useState(() => { const p = cleanPhone(store.get('tf-phone')); return validPhone(p) ? p : ''; });
   const [name, setName] = useState(() => store.get('tf-name') || '');
@@ -188,6 +192,13 @@ export default function CustomerChat() {
     return () => { live = false; };
   }, [planKey]);
 
+  // Activities picked on the map: send them as the first message once the chat is ready
+  const pendingRef = useRef(null);
+  const [guide, setGuide] = useState(null);
+  useEffect(() => {
+    if (stage === 'chat' && call && !busy && pendingRef.current) { const t = pendingRef.current; pendingRef.current = null; send(t); }
+  }, [stage, call, busy]);
+
   async function begin(fresh = false, session = null, where = place) {
     setErr('');
     const p = cleanPhone(phone);
@@ -294,10 +305,10 @@ export default function CustomerChat() {
           <div className="langpick" role="group" aria-label="Language">{Object.entries(LANGS).map(([k, L]) => <button type="button" key={k} aria-pressed={lang === k} onClick={() => setLang(k)}>{L.label}</button>)}</div>
           {err && <p className="note-warn">{err}</p>}
           <button className="btn primary full big" disabled={busy || !validPhone(phone) || name.trim().length < 2 || !validEmail(email)}>{busy ? 'Please wait…' : 'Send code'}</button>
-          <div className="or"><span>or</span></div>
-          <button type="button" className="btn full big g-btn" disabled={busy || !validPhone(phone) || name.trim().length < 2} onClick={() => { store.set('tf-name', name.trim()); store.set('tf-phone', cleanPhone(phone)); googleSignIn('#/chat'); }}>
+          {gOn && <div className="or"><span>or</span></div>}
+          {gOn && <button type="button" className="btn full big g-btn" disabled={busy || !validPhone(phone) || name.trim().length < 2} onClick={() => { store.set('tf-name', name.trim()); store.set('tf-phone', cleanPhone(phone)); googleSignIn('#/chat'); }}>
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>
-            Continue with Google</button>
+            Continue with Google</button>}
           {store.get('tf-oauth-error') && <p className="note-warn">Google sign-in: {store.get('tf-oauth-error')}</p>}
         </form>
         <p className="muted sm">Use the same number and email next time and we’ll remember your trip. Built by team avengers for The Next Bet × bucketlistt; Ganga Adventures is a sample operator and no payments are taken.</p>
@@ -325,7 +336,14 @@ export default function CustomerChat() {
     </div>
   );
 
-  if (stage === 'explore') return <Explore name={name} onPick={(pl) => { setMsgs([]); setCall(null); setConv(null); begin(false, null, pl); setStage('loading'); }} onSignOut={signOut} />;
+  const openChat = (pl, first) => { setMsgs([]); setCall(null); setConv(null); pendingRef.current = first || null; begin(!!first, null, pl); setStage('loading'); };
+  if (stage === 'explore') return <Explore name={name} onPick={(pl, picks = [], mode = 'guide') => {
+    if (mode === 'guide') { setGuide({ place: pl, picks }); setStage('guide'); return; }
+    const names = guideActs(pl).filter((a) => picks.includes(a.key)).map((a) => a.name);
+    openChat(pl, names.length ? `I want to do ${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0]}` : null);
+  }} onSignOut={signOut} />;
+  if (stage === 'guide' && guide) return <PlanGuide key={guide.place + guide.picks.join()} place={guide.place} picks={guide.picks} name={name.trim()} phone={cleanPhone(phone)}
+    getSession={() => sessionFor(email.trim())} onBack={() => setStage('explore')} onChat={openChat} />;
   if (stage === 'loading') return (
     <div className="cust"><div className="cust-card fade-in center"><p className="typing"><i /><i /><i /></p><p className="muted">Connecting you to {DESTINATIONS[place].operator.name}…</p>{err && <><p className="note-warn">{err}</p><button className="btn" onClick={() => setStage('explore')}>Back to the map</button></>}</div></div>
   );
