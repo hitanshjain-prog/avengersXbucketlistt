@@ -11,6 +11,8 @@ import { DESTINATIONS } from '../data/places.js';
 import { vibeFor, helloVibe } from '../lib/vibe.js';
 import Explore from './Explore.jsx';
 import PlanGuide from './PlanGuide.jsx';
+import TravelCard from './TravelCard.jsx';
+import { travelOptions, geocodeIndia, reverseIndia, hrs } from '../lib/travel.js';
 import { guideActs } from '../lib/plans.js';
 import Bucky from './Bucky.jsx';
 import { loadInventory } from '../lib/db.js';
@@ -238,12 +240,56 @@ export default function CustomerChat() {
     setBusy(false);
   }
 
+  // ---- Journey planner: 4 ways to come, Bucky's pick, doorstep → activity ----
+  const travelAsk = useRef(false);
+  const TRAVEL_RE = /\b(how (do|can|should|will) (i|we) (get|reach|come|travel|go)|how to (reach|get|come|travel)|best way to (reach|get|come|travel)|(plan|planning) (my|our|the) (journey|travel)|journey plan|travel plan|reach (there|the spot)|doorstep|from (my|our) (home|house|place)|kaise (aaye|aayen|aaun|pahunche|pahuche|pahunchu|jaaye|jayein)|kaise pahunch|by (train|bus|flight|car|road) or|train or (bus|flight)|flight or train|bus or train)\b/i;
+  const tripHint = useRef(null);
+  const firstSlot = () => { if (!callRef.current?.quote?.items?.length && tripHint.current) return tripHint.current; const it = [...(callRef.current?.quote?.items || callRef.current?.booking?.items || [])].filter((i) => i.time).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time))[0]; return it ? { day: it.day, time: it.time } : { day: callRef.current?.state?.start || null, time: '10:00' }; };
+  async function planJourney(from, saidBy) {
+    const c = callRef.current, slot = firstSlot();
+    const size = +(c?.state?.size) || tripHint.current?.size || 2;
+    const data = await travelOptions({ from, place, size, day: slot.day });
+    const best = data.best;
+    setMsgs((M) => [...M, { id: 'j' + Date.now(), who: 'ai', text: `Here are 4 ways to come from ${from.name.split(',')[0]}. My pick for you: ${best.label.toLowerCase()} — ${data.why}. Tap any option to see its full plan.` }, { id: 'jt' + Date.now(), who: 'ai', travel: data, start: slot.time }]);
+    const summary = `Journey plan from ${from.name}: ${data.opts.map((o) => `${o.label} ${hrs(o.mins)} ~₹${o.cost}/person`).join('; ')}. Recommended: ${best.label}.`;
+    if (conv) rpc('tf_save', { p_conv: conv, p_state: c, p_status: c?.phase === 'done' && c?.outcome === 'booked' ? 'booked' : 'open', p_lang: c?.lang || 'en', p_profile: null,
+      p_messages: [...(saidBy ? [{ who: 'customer', text: saidBy }] : []), { who: 'ai', text: summary }], p_promises: [{ kind: 'info', text: summary }], p_tickets: [] }).then((last) => { if (last > lastId.current) lastId.current = last; }).catch(() => {});
+  }
+  function shareLocation() {
+    if (!navigator.geolocation) { setMsgs((M) => [...M, { id: 'g' + Date.now(), who: 'ai', text: 'Your browser can’t share location here — just type your city or address.' }]); return; }
+    setBusy(true);
+    navigator.geolocation.getCurrentPosition(async (p) => {
+      const at = [p.coords.latitude, p.coords.longitude];
+      const name = await reverseIndia(at);
+      travelAsk.current = false;
+      setMsgs((M) => [...M, { id: 'c' + Date.now(), who: 'customer', text: `📍 My live location: ${name}` }]);
+      try { await planJourney({ at, name }, `📍 My live location: ${name}`); } catch { /* shown below */ }
+      setBusy(false);
+    }, () => { setBusy(false); setMsgs((M) => [...M, { id: 'g' + Date.now(), who: 'ai', text: 'I couldn’t get your location (permission was blocked). Type your city or full address instead.' }]); }, { enableHighAccuracy: true, timeout: 10000 });
+  }
+
   async function send(t = text) {
     t = t.trim().slice(0, 500); if (!t || busy || !callRef.current || !/[\p{L}\p{N}]/u.test(t)) { if (t && !/[\p{L}\p{N}]/u.test(t)) setText(''); return; }
     setText(''); setBusy(true);
     setMsgs((M) => [...M, { id: 'c' + Date.now(), who: 'customer', text: t }]);
     try {
       const prev = callRef.current;
+      // 0. Journey planning: "how do we get there?" → ask where from → 4 options + full plan
+      if (travelAsk.current || TRAVEL_RE.test(t)) {
+        const fromTxt = travelAsk.current ? t : (t.match(/\bfrom\s+([\p{L}][\p{L}\p{N} ,.'-]{2,60}?)(?:\s+(?:to|by|for|on|in)\b|[?.!]|$)/iu)?.[1] || prev.state?.origin || '').trim();
+        if (!fromTxt || /^(my |our )?(home|house|place|ghar)$/i.test(fromTxt)) {
+          travelAsk.current = true;
+          const q = 'Happy to plan your whole journey! 🧳 Where are you starting from? Type your city or full home address — or share your live location.';
+          setMsgs((M) => [...M, { id: 'q' + Date.now(), who: 'ai', text: q, locate: true }]);
+          if (conv) rpc('tf_save', { p_conv: conv, p_state: prev, p_status: 'open', p_lang: prev.lang, p_profile: null, p_messages: [{ who: 'customer', text: t }, { who: 'ai', text: q }], p_promises: [], p_tickets: [] }).catch(() => {});
+          setBusy(false); return;
+        }
+        travelAsk.current = false;
+        const from = await geocodeIndia(fromTxt);
+        if (!from) { setMsgs((M) => [...M, { id: 'q' + Date.now(), who: 'ai', text: `I couldn’t find “${fromTxt}” on the map. Try your city name (like “Pune” or “Andheri, Mumbai”), or share your live location.`, locate: true }]); travelAsk.current = true; setBusy(false); return; }
+        await planJourney(from, t);
+        setBusy(false); return;
+      }
       // 1. Small details (lockers, washrooms, parking, weather policy…) from the knowledge base
       const known = !RULES.some(([, re]) => re.test(t)) ? answerFromKnowledge(t, place) : null;
       if (known) {
@@ -336,7 +382,7 @@ export default function CustomerChat() {
     </div>
   );
 
-  const openChat = (pl, first) => { setMsgs([]); setCall(null); setConv(null); pendingRef.current = first || null; begin(!!first, null, pl); setStage('loading'); };
+  const openChat = (pl, first, hint) => { tripHint.current = hint || null; setMsgs([]); setCall(null); setConv(null); pendingRef.current = first || null; begin(!!first, null, pl); setStage('loading'); };
   if (stage === 'explore') return <Explore name={name} onPick={(pl, picks = [], mode = 'guide') => {
     if (mode === 'guide') { setGuide({ place: pl, picks }); setStage('guide'); return; }
     const names = guideActs(pl).filter((a) => picks.includes(a.key)).map((a) => a.name);
@@ -363,14 +409,15 @@ export default function CustomerChat() {
           <section className="bk-hero fade-in">
             <Bucky size={72} />
             <div><b>Hi{name ? ` ${name.split(' ')[0]}` : ''}! I’m Bucky 🪣</b><p>Your bucketlistt travel buddy in {DESTINATIONS[place].name}. Ask me anything, from “is there a locker?” to “plan 2 days for 4 friends”. I check live seats, weather and the route from your hotel.</p></div>
-            <div className="bk-quick">{[['📅', 'Plan my trip', 'Plan a trip for me'], ['💸', 'Prices', 'What are your prices?'], ['🌦️', 'Weather check', 'How is the weather this weekend?'], ['🚗', 'From my hotel', 'How far is it from my hotel?'], ['🎒', 'What to carry', 'What should we carry?'], ['🤔', 'First time?', 'It is my first time, what should I expect?']].map(([e, l, q]) => <button key={l} onClick={() => send(q)} disabled={busy}><span>{e}</span>{l}</button>)}</div>
+            <div className="bk-quick">{[['📅', 'Plan my trip', 'Plan a trip for me'], ['💸', 'Prices', 'What are your prices?'], ['🌦️', 'Weather check', 'How is the weather this weekend?'], ['🧭', 'Plan my journey', 'How do I get there from home?'], ['🎒', 'What to carry', 'What should we carry?'], ['🤔', 'First time?', 'It is my first time, what should I expect?']].map(([e, l, q]) => <button key={l} onClick={() => send(q)} disabled={busy}><span>{e}</span>{l}</button>)}</div>
           </section>
         )}
-        {msgs.map((m, i) => m.who === 'system' ? <p key={m.id} className="csys">{m.text}</p> : m.who === 'meme' ? <div key={m.id} className="cmsg meme"><p>{m.text}</p></div> : (
+        {msgs.map((m, i) => m.travel ? <div key={m.id} className="cmsg ai cont wide"><TravelCard data={m.travel} start={m.start} /></div> : m.who === 'system' ? <p key={m.id} className="csys">{m.text}</p> : m.who === 'meme' ? <div key={m.id} className="cmsg meme"><p>{m.text}</p></div> : (
           <div key={m.id} className={`cmsg ${m.who} ${m.who === 'ai' && msgs[i - 1]?.who === 'ai' ? 'cont' : ''}`}>
             {m.who === 'ai' && msgs[i - 1]?.who !== 'ai' && <span className="av"><Bucky size={28} /></span>}
             {m.who === 'human' && <small>Team · {OPERATOR.name}</small>}
             <p>{m.text}</p>
+            {m.locate && i === msgs.length - 1 && <button className="btn sm locate" disabled={busy} onClick={shareLocation}>📍 Use my live location</button>}
           </div>
         ))}
         {call?.phase === 'confirm' && call.quote?.items?.length > 0 && !busy && (

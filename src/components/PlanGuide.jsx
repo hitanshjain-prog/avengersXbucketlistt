@@ -118,7 +118,8 @@ export default function PlanGuide({ place: startPlace, picks = [], name, phone, 
           <h2>Seats held! 🎉</h2>
           <p>Booking <b>{done.id}</b> · held until {done.until}. {DESTINATIONS[chosen.place].operator.name} will confirm and share payment details.</p>
           <PlanCard p={chosen} i={0} n={1} />
-          <button className="btn primary full big" onClick={() => onChat(chosen.place, `I just booked ${done.id} with the guide. What should I carry, and how do I reach?`)}><Icon name="chat" size={18} />Questions? Chat with Bucky</button>
+          <button className="btn primary full big" onClick={() => onChat(chosen.place, 'How do I get there from home?', { day: chosen.day, time: [...chosen.items].sort((a, b) => a.time.localeCompare(b.time))[0].time, size: chosen.size })}>🧭 Plan my journey from home</button>
+          <button className="btn full" onClick={() => onChat(chosen.place, `I just booked ${done.id} with the guide. What should I carry, and how do I reach?`)}><Icon name="chat" size={16} />Other questions? Chat with Bucky</button>
           <button className="btn ghost full" onClick={onBack}>Back to the map</button>
         </div>
       </div>

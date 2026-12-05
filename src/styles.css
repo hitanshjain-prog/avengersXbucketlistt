@@ -717,3 +717,28 @@ textarea { resize: vertical; line-height: 1.5; }
 .g-mini:hover{border-color:var(--brand)}.g-mini b{font-size:14px}.g-mini span:last-child{font-size:13px;color:var(--brand-2);font-weight:600}.g-mini .g-tag{justify-self:start}
 .g-facts{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:14px}
 .g-done{text-align:center;justify-items:center}.g-done .g-plan{text-align:left;width:100%}.g-done h2{margin:0}
+/* Journey planner card */
+.cmsg.wide{width:100%;max-width:100%;align-self:stretch}
+.cmsg .jcard p{box-shadow:none;border:0;white-space:normal}
+.btn.locate{margin-top:8px}
+.jcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px;box-shadow:0 6px 18px #0f172a10;width:100%}
+.tc-title{font-size:16px}
+.tc-opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tc-opt{position:relative;display:grid;justify-items:center;gap:2px;padding:18px 4px 8px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:13px;cursor:pointer;min-height:44px}
+.tc-opt.on{border-color:var(--brand);background:var(--brand-soft)}
+.tc-opt .tc-ic{font-size:22px}.tc-opt strong{font-size:14px}.tc-opt small{font-size:11px;color:var(--muted);min-height:14px}
+.tc-badge{position:absolute;top:-9px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#f59e0b;color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:99px}
+.tc-why{margin:0;font-size:14px;background:var(--brand-soft);padding:8px 10px;border-radius:10px}
+.tc-warn{margin:0;font-size:13px;background:var(--warn-soft);color:var(--warn);padding:8px 10px;border-radius:10px}
+.tc-steps{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.tc-steps li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px;position:relative;padding-bottom:12px}
+.tc-steps li:not(:last-child)::before{content:'';position:absolute;left:15px;top:30px;bottom:0;border-left:2px dashed var(--line)}
+.tc-dot{width:32px;height:32px;border-radius:50%;background:var(--brand-soft);display:grid;place-items:center;font-size:16px}
+.tc-steps li div{display:grid;gap:2px;font-size:14px}.tc-steps li small{font-size:12px}
+.tc-when{color:var(--brand-2);font-weight:700}
+.tc-steps a{font-size:13px;font-weight:600;color:var(--brand-2)}
+.tc-total{display:flex;justify-content:space-between;border-top:2px solid var(--line);padding-top:8px;font-size:14px}.tc-total b{font-size:16px}
+.tc-live{display:grid;gap:6px}.tc-live .btn{justify-self:start;text-decoration:none}.tc-live small{font-size:12px}
+@media(max-width:380px){.tc-opts{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}}
+.cmsg.ai .jcard p.tc-why{background:var(--brand-soft);padding:8px 10px;font-size:14px}
+.cmsg.ai .jcard p.tc-warn{background:var(--warn-soft);padding:8px 10px;font-size:13px}
