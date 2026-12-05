@@ -19,9 +19,19 @@ Made-up operator (**Ganga Adventures, Rishikesh**) and made-up data. No real pay
 7. **Self-improving knowledge base**: small details (lockers, washrooms, spectators, glasses, parking, payment…) answered from the operator's facts; anything unknown becomes a "couldn't answer" ticket, the operator answers once, and every future customer gets that verified answer.
 8. **Operator Growth Centre**: empty seats in the next 3 days and the money at stake, why enquiries didn't book, follow-up drafts for people who saw a price, and a WhatsApp + Instagram campaign draft for the emptiest slot (approve and copy; nothing is sent automatically).
 
-Not built yet (needs paid API keys and a server function): Google Search answers and a full LLM (Gemini) brain.
+9. **Bucky 🪣**, bucketlistt's AI travel buddy (an original mascot): friendly chat UI with quick actions, and an AI brain (`api/ask.js`, Vercel Function → Vercel AI Gateway, no key in code) that answers anything the booking flow can't, using only the operator's real data for prices and policies; unsure answers still go to the team.
+10. **Transport**: typical fares (auto / taxi / scooter), busy-hour traffic advice, a map, and a "route with live traffic" link to Google Maps.
+11. **Operator accounts**: "New account" → Google or email code → business, destination and a 6-digit PIN (stored hashed). Forgot the PIN? Sign in again and set a new one.
+
+Google sign-in needs the Google provider switched on in Supabase (see `supabase/README.md`).
 
 Operators are made-up sample businesses; destinations are ones bucketlistt lists. No payments are taken.
+
+### Bucky's brain (knowledge base + Chatbase)
+- `knowledge/bucky-knowledge-base.md` — product, business and operational knowledge, destination guides, review-based worries. Edit it, then run `node scripts/build-kb.mjs` to rebuild `api/_kb.js`.
+- `api/ask.js` asks your **Chatbase** bot first (if `CHATBASE_API_KEY` + `CHATBASE_BOT_ID` are set in Vercel), sending the live trip context with each question. A `[TEAM]` marker in the reply creates a ticket for the operator.
+- If Chatbase isn't set or fails, it uses the AI Gateway model with the matching knowledge-base sections.
+- Setup steps for Chatbase: `knowledge/chatbase-instructions.md`.
 
 ## Backend
 

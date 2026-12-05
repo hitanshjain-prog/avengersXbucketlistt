@@ -7,6 +7,7 @@ const KEY = import.meta.env?.VITE_SUPABASE_KEY || 'sb_publishable_QlVLSTdnbTQrlX
 // The signed-in customer's token; customer functions only work for their own chats
 let authToken = null;
 export const setAuthToken = (t) => { authToken = t || null; };
+export const getAuthToken = () => authToken;
 
 export async function rpc(fn, args = {}, token = null) {
   const headers = { apikey: KEY, 'Content-Type': 'application/json' };
@@ -59,3 +60,24 @@ export async function refreshSession(refresh) {
   const s = await r.json();
   return { token: s.access_token, refresh: s.refresh_token, expires: Date.now() + (s.expires_in || 3600) * 1000, email: s.user?.email };
 }
+
+// ---- Google sign-in (Supabase OAuth). Needs the Google provider switched on in Supabase Auth. ----
+export function googleSignIn(afterHash) {
+  try { localStorage.setItem('tf-after-login', afterHash || location.hash || '#/'); } catch { /* private mode */ }
+  location.href = `${SUPABASE_URL}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(location.origin + location.pathname)}`;
+}
+// Called once on page load: turns "#access_token=…" from the Google redirect into a saved session
+export function captureOAuthRedirect() {
+  const h = location.hash || '';
+  if (!/access_token=/.test(h) && !/error_description=/.test(h)) return null;
+  const q = new URLSearchParams(h.replace(/^#\/?/, ''));
+  let back = '#/'; try { back = localStorage.getItem('tf-after-login') || '#/'; } catch { /* ignore */ }
+  if (q.get('error_description')) { history.replaceState(null, '', location.pathname + back); return { error: q.get('error_description').replace(/\+/g, ' ') }; }
+  const token = q.get('access_token');
+  let email = ''; try { email = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || ''; } catch { /* ignore */ }
+  const s = { token, refresh: q.get('refresh_token'), expires: Date.now() + (+q.get('expires_in') || 3600) * 1000, email: email.toLowerCase() };
+  try { localStorage.setItem('tf-session', JSON.stringify(s)); if (email) localStorage.setItem('tf-email', email.toLowerCase()); localStorage.setItem('tf-oauth-error', ''); } catch { /* ignore */ }
+  history.replaceState(null, '', location.pathname + back);
+  return s;
+}
+export const readSavedSession = () => { try { return JSON.parse(localStorage.getItem('tf-session') || 'null'); } catch { return null; } };

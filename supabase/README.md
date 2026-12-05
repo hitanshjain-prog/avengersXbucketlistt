@@ -98,3 +98,17 @@ Errors you might see:
 - "We could not send a code to this email right now": custom SMTP isn't on yet (step 1).
 - "Too many codes asked for": rate limit reached (step 3), or the same email asked again within 60 seconds.
 - The email has a link but no code: template not updated (step 2).
+
+
+## Google sign-in (customers and operators)
+
+1. Google Cloud Console → APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
+   - Authorised JavaScript origins: `https://deploymentavengers.vercel.app`
+   - Authorised redirect URI: `https://wbejkbaaqsntbcwvsehy.supabase.co/auth/v1/callback`
+2. Copy the Client ID and Client secret.
+3. Supabase → Authentication → Sign In / Providers → Google → enable, paste both, save.
+4. Supabase → Authentication → URL configuration → Redirect URLs: add `https://deploymentavengers.vercel.app/**`.
+
+## Bucky's AI brain (Vercel AI Gateway)
+
+`api/ask.js` runs on Vercel and calls a model through AI Gateway using the deployment's OIDC token, so no API key is stored in code. Vercel → your team → AI Gateway: make sure it's enabled (it has free monthly credits; add credits if requests fail with 402). Optional env var `AI_GATEWAY_MODELS` overrides the model list.

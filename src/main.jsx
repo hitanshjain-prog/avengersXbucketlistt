@@ -5,6 +5,11 @@ import CustomerChat from './components/CustomerChat.jsx';
 import OperatorLive from './components/OperatorLive.jsx';
 import Icon from './components/Icon.jsx';
 import './styles.css';
+import { captureOAuthRedirect } from './lib/db.js';
+
+// Back from Google sign-in? Save the session and go back to where the person started
+const oauth = captureOAuthRedirect();
+if (oauth?.error) { try { localStorage.setItem('tf-oauth-error', oauth.error); } catch { /* ignore */ } }
 
 // #/chat      customer's assistant (share this link)
 // #/live      operator screen with live data (PIN)
@@ -20,8 +25,8 @@ function Landing() {
         <div className="brandline"><span className="mark"><Icon name="route" size={20} /></span>TripFlow × bucketlistt</div>
         <h1>Your <em>bucket list</em>,<br />booked in one chat.</h1>
         <p>Rishikesh · Mussoorie · Manali · Jaipur · Goa</p>
-        <a className="role primary" href="#/chat"><span className="big-emoji">🎒</span><span><b>I’m a traveller</b><small>Explore the 3D map, chat, check live seats, book</small></span></a>
-        <a className="role" href="#/live"><span className="big-emoji">🧑‍✈️</span><span><b>I run an activity business</b><small>See your enquiries, promises, holds and seats</small></span></a>
+        <a className="role primary" href="#/chat"><span className="big-emoji">🎒</span><span><b>I’m a traveller</b><small>Explore the 3D map and plan with Bucky 🪣, your AI travel buddy</small></span></a>
+        <a className="role" href="#/live"><span className="big-emoji">🧑‍✈️</span><span><b>I run an activity business</b><small>Sign in or create your operator account</small></span></a>
         <p className="tiny">Built by team avengers for The Next Bet. Operators are sample businesses and no payments are taken. <a href="#/console" style={{ color: 'inherit' }}>Full console demo</a></p>
       </div>
     </div>

@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { SEED_FAQS } from '../data/catalog.js';
 import { RULES } from '../lib/chatAgent.js';
 import { briefing } from '../lib/live.js';
-import { loadKB, answerFromKnowledge, isKnowledgeGap, gapReply, smartQuestions } from '../lib/knowledge.js';
+import { askBrain } from '../lib/brain.js';
+import { loadKB, kbFor, answerFromKnowledge, isKnowledgeGap, gapReply, smartQuestions } from '../lib/knowledge.js';
 import { Briefing, TruthReceipt, Checklist, PlanB } from './TripCards.jsx';
 import { OPERATOR, setOperator, startCall, turn, profileOf, suggestions, dueCheckins, journeySteps } from '../lib/chatAgent.js';
 import { startPlaceCall, turnPlace, placeSuggestions } from '../lib/placeAgent.js';
 import { DESTINATIONS } from '../data/places.js';
 import { vibeFor, helloVibe } from '../lib/vibe.js';
 import Explore from './Explore.jsx';
+import Bucky from './Bucky.jsx';
 import { loadInventory } from '../lib/db.js';
-import { rpc, sendEmailCode, verifyEmailCode, refreshSession, setAuthToken } from '../lib/db.js';
+import { rpc, sendEmailCode, verifyEmailCode, refreshSession, setAuthToken, googleSignIn } from '../lib/db.js';
 import { LANGS } from '../lib/callAgent.js';
 import { rupees, fmtTime, toMin, shortName } from '../lib/planner.js';
 import Icon from './Icon.jsx';
@@ -58,7 +60,7 @@ export default function CustomerChat() {
   const vibeRef = useRef(vibe); vibeRef.current = vibe;
   const [brief, setBrief] = useState(null), [briefLoading, setBriefLoading] = useState(false);
   const [inv, setInv] = useState({}), [planB, setPlanB] = useState(false);
-  const lastId = useRef(0), end = useRef(null), callRef = useRef(null), custRef = useRef(null);
+  const sayRef = useRef(''), lastId = useRef(0), end = useRef(null), callRef = useRef(null), custRef = useRef(null);
   callRef.current = call;
 
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait((w) => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
@@ -165,7 +167,23 @@ export default function CustomerChat() {
     if (!planKey || !planItems.length) { setBrief(null); return; }
     let live = true; setBriefLoading(true);
     const stay = call.kind === 'place' ? call.state.stay : planItems[0]?.from;
-    briefing(planItems, stay).then((b) => { if (live) setBrief(b); }).catch(() => {}).finally(() => live && setBriefLoading(false));
+    briefing(planItems, stay).then((b) => {
+      if (!live || !b) return; setBrief(b);
+      // Bucky says the important part out loud, like a friend would
+      const L = callRef.current?.lang || 'en', lines = [];
+      for (const r of b.rows) {
+        const w = r.weather, nm = shortName(r.activity), when = `${new Date(r.day + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} ${fmtTime(toMin(r.time))}`;
+        if (w?.ok) lines.push(w.risk === 'low' ? `${nm} (${when}): ${w.icon} ${w.label.toLowerCase()}, ${w.temp}°C, ${w.rain}% rain. Good to go.` : `${nm} (${when}): ${w.icon} ${w.rain}% chance of rain${w.wind >= 25 ? `, wind ${w.wind} km/h` : ''}. The operator decides on the day; I’ve put a Plan B under your plan.`);
+        else if (w?.reason === 'far') lines.push(`${nm} (${when}) is more than 15 days away, so no reliable forecast yet. I’ll check again closer to the date.`);
+      }
+      const r0 = b.rows.find((r) => r.drive);
+      if (r0) lines.push(`From ${b.hotel.name}: ${r0.drive.km} km, about ${r0.drive.mins} min${r0.transport?.options[0] ? ` (${r0.transport.options.map((o) => `${o.mode.toLowerCase()} ~${rupees(o.cost)}${o.per ? '/' + o.per : ''}`).join(', ')})` : ''}. ${r0.transport?.traffic}. Leave by ${r0.leave}.`);
+      if (!lines.length) return;
+      const text = (L === 'en' ? '🌦️ Live check for your plan:\n' : '🌦️ Aapke plan ka live check:\n') + lines.join('\n');
+      if (sayRef.current === planKey) return; sayRef.current = planKey;
+      setMsgs((M) => [...M, { id: 'w' + Date.now(), who: 'ai', text }]);
+      if (conv) rpc('tf_save', { p_conv: conv, p_state: callRef.current, p_status: callRef.current?.phase === 'done' ? 'booked' : 'open', p_lang: L, p_profile: null, p_messages: [{ who: 'ai', text }], p_promises: [{ kind: 'info', text }], p_tickets: [] }).then((last) => { if (last > lastId.current) lastId.current = last; }).catch(() => {});
+    }).catch(() => {}).finally(() => live && setBriefLoading(false));
     loadInventory().then((x) => live && setInv(x)).catch(() => {});
     return () => { live = false; };
   }, [planKey]);
@@ -228,7 +246,11 @@ export default function CustomerChat() {
       }
       let r = await (prev.kind === 'place' ? turnPlace : turn)(prev, t, { faqs: SEED_FAQS, conversationId: conv });
       // 2. A question nobody has answered yet: don't guess, ask the team, learn the answer
-      if (isKnowledgeGap(t, prev, r)) r = { ...r, call: { ...r.call, says: [gapReply(place, prev.lang)] }, tickets: [{ reason: 'question', question: t }] };
+      if (isKnowledgeGap(t, prev, r)) {
+        const ai = await askBrain({ text: t, place, call: prev, brief, history: msgs, kb: kbFor(place) });
+        if (ai?.answer && !ai.needs_team) r = { ...r, call: { ...prev, says: [ai.answer] }, promises: [{ kind: 'info', text: `Bucky (AI) answered: ${ai.answer}` }], tickets: [] };
+        else r = { ...r, call: { ...prev, says: [ai?.answer ? `${ai.answer}\n\n${gapReply(place, prev.lang)}` : gapReply(place, prev.lang)] }, tickets: [{ reason: 'question', question: t }] };
+      }
       const said = r.call.says || [];
       const meme = vibeRef.current ? vibeFor(prev, r, t) : null;
       setCall(r.call);
@@ -272,6 +294,11 @@ export default function CustomerChat() {
           <div className="langpick" role="group" aria-label="Language">{Object.entries(LANGS).map(([k, L]) => <button type="button" key={k} aria-pressed={lang === k} onClick={() => setLang(k)}>{L.label}</button>)}</div>
           {err && <p className="note-warn">{err}</p>}
           <button className="btn primary full big" disabled={busy || !validPhone(phone) || name.trim().length < 2 || !validEmail(email)}>{busy ? 'Please wait…' : 'Send code'}</button>
+          <div className="or"><span>or</span></div>
+          <button type="button" className="btn full big g-btn" disabled={busy || !validPhone(phone) || name.trim().length < 2} onClick={() => { store.set('tf-name', name.trim()); store.set('tf-phone', cleanPhone(phone)); googleSignIn('#/chat'); }}>
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>
+            Continue with Google</button>
+          {store.get('tf-oauth-error') && <p className="note-warn">Google sign-in: {store.get('tf-oauth-error')}</p>}
         </form>
         <p className="muted sm">Use the same number and email next time and we’ll remember your trip. Built by team avengers for The Next Bet × bucketlistt; Ganga Adventures is a sample operator and no payments are taken.</p>
       </div>
@@ -307,14 +334,23 @@ export default function CustomerChat() {
   return (
     <div className="cust chat">
       <header className="cust-head">
-        <button className="btn ghost sm back" onClick={() => setStage('explore')} aria-label="Back to places"><Icon name="back" size={16} />Places</button>
-        <div><b>{OPERATOR.name}</b><small>{busy ? 'typing…' : <><span className="dest-badge">{DESTINATIONS[place].emoji} {DESTINATIONS[place].name}</span> · +91 {String(custRef.current?.phone || phone).replace(/(\d{5})(\d{5})/, '$1 $2')}</>}</small></div>
+        <button className="btn ghost sm back" onClick={() => setStage('explore')} aria-label="Back to places"><Icon name="back" size={16} /></button>
+        <span className="head-bucky"><Bucky size={42} mood={busy ? 'think' : 'happy'} /><i className="online" /></span>
+        <div><b>Bucky <small className="for">for {OPERATOR.name}</small></b><small>{busy ? 'Bucky is typing…' : <><span className="dest-badge">{DESTINATIONS[place].emoji} {DESTINATIONS[place].name}</span> · online 24×7</>}</small></div>
         <button className="vibe-toggle" aria-pressed={vibe} onClick={() => { const v = !vibe; setVibe(v); store.set('tf-vibe', v ? 'on' : 'off'); }} title="Desi meme replies">{vibe ? '😎 Desi mode' : '🙂 Normal'}</button>
         <div className="langpick sm" role="group" aria-label="Language">{Object.entries(LANGS).map(([k, L]) => <button key={k} aria-pressed={(call?.lang || lang) === k} onClick={() => switchLang(k)}>{L.label}</button>)}</div>
       </header>
       <main className="cust-msgs" aria-live="polite">
-        {msgs.map((m) => m.who === 'system' ? <p key={m.id} className="csys">{m.text}</p> : m.who === 'meme' ? <div key={m.id} className="cmsg meme"><p>{m.text}</p></div> : (
-          <div key={m.id} className={`cmsg ${m.who}`}>
+        {msgs.length <= 4 && call && (
+          <section className="bk-hero fade-in">
+            <Bucky size={72} />
+            <div><b>Hi{name ? ` ${name.split(' ')[0]}` : ''}! I’m Bucky 🪣</b><p>Your bucketlistt travel buddy in {DESTINATIONS[place].name}. Ask me anything, from “is there a locker?” to “plan 2 days for 4 friends”. I check live seats, weather and the route from your hotel.</p></div>
+            <div className="bk-quick">{[['📅', 'Plan my trip', 'Plan a trip for me'], ['💸', 'Prices', 'What are your prices?'], ['🌦️', 'Weather check', 'How is the weather this weekend?'], ['🚗', 'From my hotel', 'How far is it from my hotel?'], ['🎒', 'What to carry', 'What should we carry?'], ['🤔', 'First time?', 'It is my first time, what should I expect?']].map(([e, l, q]) => <button key={l} onClick={() => send(q)} disabled={busy}><span>{e}</span>{l}</button>)}</div>
+          </section>
+        )}
+        {msgs.map((m, i) => m.who === 'system' ? <p key={m.id} className="csys">{m.text}</p> : m.who === 'meme' ? <div key={m.id} className="cmsg meme"><p>{m.text}</p></div> : (
+          <div key={m.id} className={`cmsg ${m.who} ${m.who === 'ai' && msgs[i - 1]?.who === 'ai' ? 'cont' : ''}`}>
+            {m.who === 'ai' && msgs[i - 1]?.who !== 'ai' && <span className="av"><Bucky size={28} /></span>}
             {m.who === 'human' && <small>Team · {OPERATOR.name}</small>}
             <p>{m.text}</p>
           </div>
@@ -351,14 +387,14 @@ export default function CustomerChat() {
             </>}
           </div>
         )}
-        {busy && <div className="cmsg ai"><p className="typing"><i /><i /><i /></p></div>}
+        {busy && <div className="cmsg ai"><span className="av"><Bucky size={28} mood="think" /></span><p className="typing"><i /><i /><i /></p></div>}
         <div ref={end} />
       </main>
       <footer className="cust-foot">
         {chips.length > 0 && <div className="cust-chips">{chips.map((c) => <button key={c} onClick={() => send(c)} disabled={busy}>{c}</button>)}</div>}
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="cust-input">
           {SR && <button type="button" className={`icon-btn neutral ${listening ? 'rec-on' : ''}`} onClick={listen} aria-label="Speak"><Icon name="mic" size={20} /></button>}
-          <input value={text} onChange={(e) => setText(e.target.value.slice(0, 500))} maxLength={500} placeholder={listening ? 'Listening…' : 'Type your message'} aria-label="Message" enterKeyHint="send" disabled={!call} />
+          <input value={text} onChange={(e) => setText(e.target.value.slice(0, 500))} maxLength={500} placeholder={listening ? 'Listening…' : 'Ask Bucky anything…'} aria-label="Message" enterKeyHint="send" disabled={!call} />
           <button className="btn primary" disabled={!text.trim() || busy} aria-label="Send"><Icon name="send" size={18} /></button>
         </form>
         <button className="link-btn newchat" disabled={busy} onClick={() => begin(true)}>Start a new enquiry</button>

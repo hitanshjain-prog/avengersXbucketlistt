@@ -53,6 +53,29 @@ export async function driveTime(a, b) {
   } catch { return null; }
 }
 
+// Typical local fares (estimates to plan with, not quotes) and busy-hour traffic
+const FARES = {
+  rishikesh: { auto: [20, 80], taxi: [28, 300], tip: 'Shared autos run Tapovan ↔ Ram Jhula ↔ the bus stand; bridges and Laxman Jhula road jam up on weekends.' },
+  mussoorie: { taxi: [30, 400], tip: 'No autos up the hill; use a local taxi. Mall Road is closed to cars in the evening.' },
+  manali: { taxi: [35, 400], tip: 'Local taxi union rates apply; the Solang road slows down after 10 am in season.' },
+  jaipur: { auto: [16, 60], taxi: [22, 150], tip: 'Autos and app cabs everywhere; the old city is slow 10 am–1 pm and 5–8 pm.' },
+  goa: { taxi: [30, 300], bike: [450], tip: 'Most people rent a scooter (₹400–500/day); taxis are pricier than in other cities.' },
+};
+export function transport(km, place, leaveMin, day) {
+  const f = FARES[place] || FARES.rishikesh, out = [];
+  if (f.auto && km <= 15) out.push({ mode: 'Auto', cost: Math.max(f.auto[1], Math.round(km * f.auto[0] / 10) * 10) });
+  if (f.taxi) out.push({ mode: 'Taxi', cost: Math.max(f.taxi[1], Math.round(km * f.taxi[0] / 10) * 10) });
+  if (f.bike) out.push({ mode: 'Scooter rental', cost: f.bike[0], per: 'day' });
+  const h = Math.floor((leaveMin ?? 600) / 60), wk = [0, 6].includes(new Date(day + 'T00:00').getDay());
+  const busy = (h >= 8 && h < 11) || (h >= 17 && h < 20);
+  return { options: out, traffic: busy ? (wk ? 'Busy hour on a weekend: keep 15–20 min extra' : 'Busy hour: keep 10–15 min extra') : wk ? 'Weekend: keep 10 min extra' : 'Usually clear at this time', tip: f.tip };
+}
+export const gmapsLink = (from, to) => `https://www.google.com/maps/dir/?api=1&origin=${from[0]},${from[1]}&destination=${to[0]},${to[1]}&travelmode=driving`;
+export const osmEmbed = (a, b) => {
+  const pad = 0.01, minLat = Math.min(a[0], b[0]) - pad, maxLat = Math.max(a[0], b[0]) + pad, minLon = Math.min(a[1], b[1]) - pad, maxLon = Math.max(a[1], b[1]) + pad;
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${minLon},${minLat},${maxLon},${maxLat}&layer=mapnik&marker=${b[0]},${b[1]}`;
+};
+
 const fmt = (m) => { const h = Math.floor(m / 60), mm = m % 60; return `${(h + 11) % 12 + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
 const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 
@@ -64,8 +87,11 @@ export async function briefing(items, stay) {
   const rows = await Promise.all(items.map(async (it) => {
     const pt = meetCoords(it.meet, place);
     const [w, dr] = await Promise.all([pt ? slotWeather(pt[0], pt[1], it.day, it.time) : null, hotel && pt ? driveTime([hotel.lat, hotel.lon], pt) : null]);
-    const leave = dr ? fmt(toMin(it.time) - dr.mins - 20) : null; // 20 min to check in
-    return { ...it, weather: w, drive: dr, leave };
+    const leaveMin = dr ? toMin(it.time) - dr.mins - 20 : null; // 20 min to check in
+    const tr = dr ? transport(dr.km, place, leaveMin, it.day) : null;
+    return { ...it, pt, weather: w, drive: dr, leave: dr ? fmt(leaveMin - (tr && /extra/.test(tr.traffic) ? 10 : 0)) : null, transport: tr,
+      gmaps: hotel && pt ? gmapsLink([hotel.lat, hotel.lon], pt) : pt ? `https://www.google.com/maps/search/?api=1&query=${pt[0]},${pt[1]}` : null };
   }));
-  return { place, hotel, rows, checkedAt: new Date().toISOString() };
+  const first = rows.find((r) => r.pt);
+  return { place, hotel, rows, map: first ? osmEmbed(hotel ? [hotel.lat, hotel.lon] : first.pt, first.pt) : null, checkedAt: new Date().toISOString() };
 }

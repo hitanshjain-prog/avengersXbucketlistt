@@ -34,7 +34,7 @@ function ask(c, k) {
   if (k === 'acts') return T(L, `What would you like to do? ${menu(place, 'en').replace('Here’s what we run: ', '')}`, `क्या करना चाहेंगे? ${menu(place, 'hi')}`, `Kya karna hai? ${menu(place, 'hg')}`);
   if (k === 'start') return T(L, 'Which date are you coming?', 'आप किस तारीख को आ रहे हैं?', 'Kis date ko aa rahe ho?');
   if (k === 'size') return T(L, 'How many people?', 'कितने लोग हैं?', 'Kitne log ho?');
-  if (k === 'stay') return T(L, `Where are you staying in ${DESTINATIONS[place].name}? (Say “not decided” if you haven’t booked yet.)`, `${DESTINATIONS[place].name} में कहाँ ठहर रहे हैं? (तय नहीं है तो “not decided” लिखें।)`, `${DESTINATIONS[place].name} mein kahan ruk rahe ho? (Decide nahi kiya toh “not decided” likho.)`);
+  if (k === 'stay') return T(L, `Where are you staying in ${DESTINATIONS[place].name}? Type your hotel, hostel or address and I’ll work out the real distance and drive time to each activity. (Or say “not decided”.)`, `${DESTINATIONS[place].name} में कहाँ ठहर रहे हैं? (तय नहीं है तो “not decided” लिखें।)`, `${DESTINATIONS[place].name} mein kahan ruk rahe ho? (Decide nahi kiya toh “not decided” likho.)`);
   return '';
 }
 
@@ -53,7 +53,9 @@ export function startPlaceCall({ place, profile = {}, lang = 'en', name = '', ph
 function hearPlace(c, text) {
   const s = { ...c.state }, f = { ...c.meta.fields }, got = [], issues = [];
   const x = extract(text), place = c.place;
-  const acts = actsFor(place).filter((a) => a.kw.test(text)).map((a) => a.key);
+  // a question that merely mentions an activity ("best time for parasailing?") isn't a change of plan
+  const asking = /\?\s*$|^\s*(what|how|is|are|when|why|which|where|can|could|does|do|will|kya|kaise|kab)\b/i.test(text) && !/\b(book|want|add|plan|also|instead|change|switch|only|chahiye|karna|karni|hold)\b/i.test(text);
+  const acts = asking && c.state.acts.length ? [] : actsFor(place).filter((a) => a.kw.test(text)).map((a) => a.key);
   if (/\b(all|everything|sab|sab kuch|saare|every activity)\b/i.test(text) && (c.lastKey === 'acts' || /activit/i.test(text))) acts.push(...actsFor(place).map((a) => a.key));
   if (acts.length) { s.acts = [...new Set(/\b(also|add|and also|bhi)\b/i.test(text) ? [...s.acts, ...acts] : acts)]; f.acts = { src: 'msg' }; got.push('acts'); }
   if (x.start?.value) {

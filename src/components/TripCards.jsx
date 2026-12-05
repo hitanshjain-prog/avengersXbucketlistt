@@ -27,12 +27,16 @@ export function Briefing({ brief, loading }) {
                   : <span className="wx na">{w?.reason === 'far' ? `🗓️ Forecast opens ${w.daysAhead - 15} day${w.daysAhead - 15 === 1 ? '' : 's'} before; I’ll check again closer to the date` : '🌡️ Couldn’t reach the weather service just now'}</span>}
                 {r.drive && <span className="wx low">🚗 {r.drive.km} km · ~{r.drive.mins} min · leave by {r.leave}</span>}
               </div>
+              {r.transport && <div className="b-trans">{r.transport.options.map((o) => <span key={o.mode}>{o.mode} ~{rupees(o.cost)}{o.per ? `/${o.per}` : ''}</span>)}<span className="tr">🚦 {r.transport.traffic}</span></div>}
+              {r.gmaps && <a className="b-map" href={r.gmaps} target="_blank" rel="noreferrer">📍 {brief.hotel ? 'Route with live traffic in Google Maps' : 'Meeting point in Google Maps'} ↗</a>}
               {w?.ok && w.risk !== 'low' && <small className="b-warn">{w.risk === 'high' ? 'High chance of bad weather: see Plan B below.' : 'Some chance of rain: the operator decides on the day; Plan B is ready.'}</small>}
             </li>
           );
         })}
       </ul>
-      <small className="muted src">Live: Open-Meteo forecast{brief.hotel ? ' · OpenStreetMap + OSRM route' : ''} · checked {clock(brief.checkedAt)}. The final go / no-go is the operator’s call on the day.</small>
+      {brief.map && <iframe className="b-osm" title="Map to the meeting point" src={brief.map} loading="lazy" />}
+      {brief.rows.find((r) => r.transport)?.transport.tip && <small className="muted">🛺 {brief.rows.find((r) => r.transport).transport.tip}</small>}
+      <small className="muted src">Fares are typical local estimates. Live: Open-Meteo forecast{brief.hotel ? ' · OpenStreetMap + OSRM route' : ''} · checked {clock(brief.checkedAt)}. The final go / no-go is the operator’s call on the day.</small>
     </div>
   );
 }

@@ -103,7 +103,7 @@ export function askText(c, k) {
     if (o === 'reach') return { en: 'What time do you expect to reach Rishikesh on day 1?', hi: 'पहले दिन ऋषिकेश कितने बजे पहुँचेंगे?', hg: 'Pehle din Rishikesh kitne baje pahunchoge?' }[L];
     return { en: `What time will you leave ${nm}?`, hi: `${nm} से कितने बजे निकलेंगे?`, hg: `${nm} se kitne baje niklenge?` }[L];
   }
-  if (k === 'stay') return { en: 'Where are you staying? Any area is fine: Tapovan, Laxman Jhula, Ram Jhula, Swarg Ashram, Muni Ki Reti, Shivpuri…', hi: 'कहाँ ठहरेंगे? कोई भी इलाका: तपोवन, लक्ष्मण झूला, राम झूला, स्वर्ग आश्रम, मुनि की रेती, शिवपुरी…', hg: 'Kahan ruk rahe ho? Koi bhi area: Tapovan, Laxman Jhula, Ram Jhula, Swarg Ashram, Muni Ki Reti, Shivpuri…' }[L];
+  if (k === 'stay') return { en: 'Where are you staying? Type your hotel, hostel or address (or “not decided”) and I’ll work out the real distance and drive time to each activity.', hi: 'आप कहाँ ठहरेंगे? होटल, हॉस्टल या पता लिखें (या “not decided”), मैं हर एक्टिविटी तक की असली दूरी और समय बता दूँगी।', hg: 'Kahan ruk rahe ho? Hotel, hostel ya address likho (ya “not decided”), main har activity tak ki real distance aur time bata dungi.' }[L];
   return ASK[L][k];
 }
 // A short, useful tip once we know how they travel
@@ -211,7 +211,7 @@ export function hear(text, lastKey) {
     if (!f.stay) for (const [nm, k] of STAY_LIST) if ((m = r(new RegExp(`\\b${nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')))) { f.stay = { value: k, quote: m[0] }; break; }
     if (!f.stay && /\b(not (yet )?(decided|booked|sure|fixed)|undecided|don'?t know|pata nahi|abhi nahi|no idea|tbd|not yet)\b/i.test(t)) f.stay = { value: 'tapovan', quote: 'not decided yet', undecided: true };
     const place = t.replace(/^(staying (in|at|near)|in|at|near|hotel in|hotel near)\s+/i, '').replace(/\s+(mein|me|main)(\s+.*)?$/i, '').replace(/[.!]$/, '').trim();
-    if (!f.stay && /^[\p{L} .'-]{3,40}$/u.test(place) && !/^(yes|no|ok|haan|nahi|not sure|pata nahi|don'?t know|not decided|abhi nahi)$/i.test(place)) f.stay = { value: 'otherStay', quote: place };
+    if (!f.stay && /^[\p{L}\p{N} .,'&-]{3,60}$/u.test(place) && /\p{L}{3}/u.test(place) && !/^(yes|no|ok|haan|nahi|not sure|pata nahi|don'?t know|not decided|abhi nahi)$/i.test(place)) f.stay = { value: 'otherStay', quote: place };
     if (!f.stay && /\b(not (yet )?(decided|booked|sure)|don'?t know|pata nahi|abhi nahi|no idea)\b/i.test(t)) f.stay = { value: 'tapovan', quote: 'not decided yet', undecided: true };
   }
   if (lastKey === 'origin') delete f.stay;
@@ -303,7 +303,7 @@ export function echo(c, keys) {
   if (bits.filter(Boolean).length) out.push(say(L, 'got', bits.filter(Boolean).join(', ')));
   // once we know both the place and the way they travel, give one useful tip
   if ((keys.includes('travel') || (keys.includes('origin') && s.travel) || (keys.includes('stay') && s.travel && !c.meta.fields.stay)) && s.cityKey && s.cityKey !== 'local') { const tip = travelTip(s, L); if (tip) out.push(tip); }
-  if (keys.includes('stay') && s.stay === 'otherStay') out.push({ en: 'I don’t have exact drive times for that place yet, so I’ve timed things from Tapovan (central Rishikesh). Tell me the area if it’s far from there.', hi: 'उस जगह का सटीक समय मेरे पास नहीं है, इसलिए तपोवन (बीच ऋषिकेश) से समय रखा है। दूर हो तो इलाका बताइए।', hg: 'Us jagah ka exact time mere paas nahi hai, isliye Tapovan (central Rishikesh) se time rakha hai. Door ho toh area batao.' }[L]);
+  if (keys.includes('stay') && s.stay === 'otherStay') out.push({ en: 'Got it. I’ll look up the real route from there on the map under your plan (distance, drive time, fares, live traffic link).', hi: 'ठीक है। प्लान के नीचे नक्शे से वहाँ से असली रास्ता, दूरी, समय और किराया दिखाऊँगी।', hg: 'Theek hai. Plan ke neeche map se wahan se real route, distance, time aur fare dikhaungi.' }[L]);
   if (keys.includes('stay') && s._undecided) out.push({ en: 'No problem. I’ve planned from Tapovan, which is central; our team can suggest stays too.', hi: 'कोई बात नहीं। तपोवन (बीच में) से प्लान किया है; टीम ठहरने की जगह भी सुझा सकती है।', hg: 'Koi baat nahi. Tapovan (central) se plan kiya hai; team stay bhi suggest kar sakti hai.' }[L]);
   return out.join(' ');
 }

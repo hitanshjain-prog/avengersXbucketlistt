@@ -5,7 +5,6 @@
 // every future customer gets that verified answer.
 import { DESTINATIONS, PLACE_ACTS } from '../data/places.js';
 import { rpc } from './db.js';
-import { extract } from './extract.js';
 
 const near = {
   rishikesh: 'cafés in Tapovan and Laxman Jhula open from 7 am', mussoorie: 'cafés around Library Chowk and Mall Road open from 8 am',
@@ -37,6 +36,7 @@ const words = (s) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+
 export const isQuestion = (t) => /\?|^\s*(what|how|is|are|do|does|can|could|will|where|when|which|who|why|kya|kaise|kahan|kab|kitna|kitne|any)\b/i.test(t);
 
 let kbCache = {};
+export const kbFor = (place) => kbCache[place] || [];
 export async function loadKB(place) {
   try { kbCache[place] = await rpc('tf_kb', { p_place: place }); } catch { kbCache[place] = kbCache[place] || []; }
   return kbCache[place];
@@ -68,7 +68,7 @@ export function isKnowledgeGap(text, prev, r) {
   if (!isQuestion(text) || (r.tickets || []).length) return false;
   const n = r.call, said = (n.says || []).join(' ');
   if (/not sure what you mean|didn.t get that|samajh nahi|didn’t catch|didn't catch/i.test(said)) return true;
-  const nothingNew = !(r.promises || []).length && n.phase === prev.phase && n.lastKey === prev.lastKey && !Object.keys(extract(text)).filter((k) => !['questions', 'notes'].includes(k)).length;
+  const nothingNew = !(r.promises || []).length && n.phase === prev.phase && n.lastKey === prev.lastKey && JSON.stringify(n.state) === JSON.stringify(prev.state);
   return nothingNew && words(text).length >= 2;
 }
 

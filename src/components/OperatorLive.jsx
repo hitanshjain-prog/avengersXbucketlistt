@@ -6,6 +6,7 @@ import { ACTIVITIES, ORIGINS, STAYS, INTERESTS } from '../data/catalog.js';
 import { rupees, fmtTime, toMin, shortName } from '../lib/planner.js';
 import Icon from './Icon.jsx';
 import GrowthCentre from './GrowthCentre.jsx';
+import OperatorAuth from './OperatorAuth.jsx';
 
 const ago = (t) => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'now' : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} d`; };
 const clock = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
@@ -40,6 +41,8 @@ export default function OperatorLive() {
   const [inv, setInv] = useState({});
   const [day, setDay] = useState(iso(new Date()));
   const [teach, setTeach] = useState({});
+  const [me, setMe] = useState(null);
+  useEffect(() => { if (ok) rpc('tf_op_me', { p_pin: pin }).then(setMe).catch(() => {}); }, [ok]);
 
   const load = async (p = pin) => {
     try {
@@ -65,18 +68,7 @@ export default function OperatorLive() {
   const act = async (fn, args) => { await rpc(fn, { p_pin: pin, ...args }); load(); if (sel) rpc('tf_op_conversation', { p_pin: pin, p_conv: sel }).then(setDetail); };
   const list = useMemo(() => (data?.conversations || []).filter((c) => filter === 'all' || (filter === 'open' ? c.open_tickets > 0 || c.status === 'human' : c.status === filter)), [data, filter]);
 
-  if (!ok) return (
-    <div className="cust"><div className="cust-card fade-in">
-      <div className="cust-brand"><span className="mark"><Icon name="route" size={22} /></span><div><b>TripFlow for operators</b><small>{Object.values(DESTINATIONS).map((d) => d.operator.name).join(' · ')}</small></div></div>
-      <h1>Operator sign-in</h1>
-      <p className="muted">Your PIN opens your business only: your enquiries, your promises, your seats.</p>
-      <form className="cust-form" onSubmit={(e) => { e.preventDefault(); load(pin); }}>
-        <label className="field"><span>PIN</span><input type="password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\s/g, ''))} inputMode="numeric" autoComplete="current-password" autoFocus /></label>
-        {err && <p className="note-warn">{err}</p>}
-        <button className="btn primary full big">Open</button>
-      </form>
-    </div></div>
-  );
+  if (!ok) return <OperatorAuth pin={pin} setPin={setPin} err={err} onPin={(p) => load(p)} />;
 
   const c = detail?.conversation, st = c?.state?.state, fields = c?.state?.meta?.fields || {};
   const openT = (detail?.tickets || []).filter((t) => t.status === 'open');
@@ -87,7 +79,7 @@ export default function OperatorLive() {
     <div className="oplive">
       <header className="op-head">
         <span className="mark"><Icon name="route" size={18} /></span>
-        <div><b>{data.operator?.name || OPERATOR.name}</b><small>{DESTINATIONS[data.operator?.place]?.emoji} {DESTINATIONS[data.operator?.place]?.name} · live, updates every 5 s</small></div>
+        <div><b>{me?.name || data.operator?.name || OPERATOR.name}</b><small>{DESTINATIONS[data.operator?.place]?.emoji} {DESTINATIONS[data.operator?.place]?.name} {me?.member ? ` · ${me.member}` : ''} · live, updates every 5 s</small></div>
         <nav className="seg">{[['enquiries', 'Enquiries'], ['growth', '✨ Growth'], ['seats', 'Seats']].map(([k, l]) => <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{l}</button>)}</nav>
         <a className="btn sm" href="#/chat" target="_blank" rel="noreferrer"><Icon name="chat" size={14} />Customer chat</a>
         <button className="btn sm ghost" onClick={() => { try { sessionStorage.removeItem('tf-pin'); } catch { /* ignore */ } setOk(false); setPin(''); setData(null); setDetail(null); setSel(null); }}>Sign out</button>
