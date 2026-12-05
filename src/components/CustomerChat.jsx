@@ -13,12 +13,23 @@ const BASE = () => ({
   interests: ['rafting'], members: Array.from({ length: 2 }, () => ({ a: 25, w: 70 })), removed: [], closed: [], choice: {}, pref: 'own', wantVid: false,
   budget: null, pickup: '', food: '', notes: '', custom: {},
 });
+// Indian mobile: 10 digits starting 6-9 (a +91 or 0 in front is dropped)
+const cleanPhone = (v) => {
+  let t = String(v || '').trim();
+  if (/^\+\s*9\s*1/.test(t)) t = t.replace(/^\+\s*9\s*1/, ''); // typed +91: the box already shows it
+  let d = t.replace(/\D/g, '');
+  if (d.length > 10 && d.startsWith('91')) d = d.slice(2);
+  if (d.length > 10 && d.startsWith('0')) d = d.slice(1);
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d.slice(0, 10);
+};
+const validPhone = (d) => /^[6-9]\d{9}$/.test(d);
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
 // What a customer sees on their phone: a chat with the operator's booking assistant
 export default function CustomerChat() {
   const [stage, setStage] = useState('login');
-  const [phone, setPhone] = useState(store.get('tf-phone') || '');
+  const [phone, setPhone] = useState(() => { const p = cleanPhone(store.get('tf-phone')); return validPhone(p) ? p : ''; });
   const [name, setName] = useState('');
   const [lang, setLang] = useState(store.get('tf-lang-chat') || 'en');
   const [err, setErr] = useState('');
@@ -46,12 +57,13 @@ export default function CustomerChat() {
 
   async function begin(fresh = false) {
     setErr('');
-    const p = phone.replace(/[^\d+]/g, '');
-    if (p.length < 6) { setErr('Enter a phone number (any made-up number works).'); return; }
+    const p = cleanPhone(phone);
+    if (!validPhone(p)) { setErr('Enter a valid 10-digit mobile number, starting with 6, 7, 8 or 9.'); return; }
+    if (name.trim() && !/^[\p{L} .'-]{2,40}$/u.test(name.trim())) { setErr('Name can only have letters and spaces.'); return; }
     setBusy(true);
     try {
       const r = await rpc('tf_start', { p_phone: p, p_name: name.trim() || null });
-      custRef.current = r.customer; store.set('tf-phone', p); store.set('tf-lang-chat', lang);
+      custRef.current = r.customer; store.set('tf-phone', r.customer.phone); store.set('tf-lang-chat', lang);
       const profile = r.customer.profile || {};
       if (!fresh && r.conversation?.state) {
         // Same conversation, right where they left it
@@ -71,7 +83,7 @@ export default function CustomerChat() {
   }
 
   async function send(t = text) {
-    t = t.trim(); if (!t || busy || !callRef.current) return;
+    t = t.trim().slice(0, 500); if (!t || busy || !callRef.current || !/[\p{L}\p{N}]/u.test(t)) { if (t && !/[\p{L}\p{N}]/u.test(t)) setText(''); return; }
     setText(''); setBusy(true);
     setMsgs((M) => [...M, { id: 'c' + Date.now(), who: 'customer', text: t }]);
     try {
@@ -106,11 +118,15 @@ export default function CustomerChat() {
         <h1>Plan and book your Rishikesh trip in 2 minutes</h1>
         <p className="muted">Chat with our booking assistant. It checks live seats, gives exact prices, and hands safety or refund questions to our team.</p>
         <form onSubmit={(e) => { e.preventDefault(); begin(); }} className="cust-form">
-          <label className="field"><span>Your name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Optional" autoComplete="given-name" /></label>
-          <label className="field"><span>Phone number</span><input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="Any number, it's a demo" required /></label>
+          <label className="field"><span>Your name</span><input value={name} onChange={(e) => setName(e.target.value.replace(/[^\p{L} .'-]/gu, '').slice(0, 40))} placeholder="Optional" autoComplete="given-name" maxLength={40} /></label>
+          <label className="field"><span>Mobile number</span>
+            <div className={`phonein ${phone && !validPhone(phone) ? 'bad' : ''}`}><span>+91</span>
+              <input value={phone} onChange={(e) => { setPhone(cleanPhone(e.target.value)); setErr(''); }} inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" maxLength={14} required aria-describedby="phonehint" /></div>
+            <small id="phonehint" className={phone && !validPhone(phone) ? 'bad' : 'muted'}>{phone && !validPhone(phone) ? (phone.length < 10 ? `${10 - phone.length} more digit${phone.length === 9 ? '' : 's'}` : 'Indian mobile numbers start with 6, 7, 8 or 9') : '10-digit mobile. Made-up numbers are fine for the demo.'}</small>
+          </label>
           <div className="langpick" role="group" aria-label="Language">{Object.entries(LANGS).map(([k, L]) => <button type="button" key={k} aria-pressed={lang === k} onClick={() => setLang(k)}>{L.label}</button>)}</div>
           {err && <p className="note-warn">{err}</p>}
-          <button className="btn primary full big" disabled={busy}>{busy ? 'Starting…' : 'Start chat'}</button>
+          <button className="btn primary full big" disabled={busy || !validPhone(phone)}>{busy ? 'Starting…' : 'Start chat'}</button>
         </form>
         <p className="muted sm">Made-up operator and data for The Next Bet. No real bookings or payments. Use the same number again and it remembers you.</p>
       </div>
@@ -122,7 +138,7 @@ export default function CustomerChat() {
     <div className="cust chat">
       <header className="cust-head">
         <span className="mark"><Icon name="route" size={18} /></span>
-        <div><b>{OPERATOR.name}</b><small>{busy ? 'typing…' : 'Booking assistant · replies instantly'}</small></div>
+        <div><b>{OPERATOR.name}</b><small>{busy ? 'typing…' : `Booking assistant · you: +91 ${String(custRef.current?.phone || phone).replace(/(\d{5})(\d{5})/, '$1 $2')}`}</small></div>
         <div className="langpick sm" role="group" aria-label="Language">{Object.entries(LANGS).map(([k, L]) => <button key={k} aria-pressed={(call?.lang || lang) === k} onClick={() => switchLang(k)}>{L.label}</button>)}</div>
       </header>
       <main className="cust-msgs" aria-live="polite">
@@ -149,10 +165,10 @@ export default function CustomerChat() {
         {chips.length > 0 && <div className="cust-chips">{chips.map((c) => <button key={c} onClick={() => send(c)} disabled={busy}>{c}</button>)}</div>}
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="cust-input">
           {SR && <button type="button" className={`icon-btn neutral ${listening ? 'rec-on' : ''}`} onClick={listen} aria-label="Speak"><Icon name="mic" size={20} /></button>}
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={listening ? 'Listening…' : 'Type your message'} aria-label="Message" enterKeyHint="send" />
+          <input value={text} onChange={(e) => setText(e.target.value.slice(0, 500))} maxLength={500} placeholder={listening ? 'Listening…' : 'Type your message'} aria-label="Message" enterKeyHint="send" disabled={!call} />
           <button className="btn primary" disabled={!text.trim() || busy} aria-label="Send"><Icon name="send" size={18} /></button>
         </form>
-        <button className="link-btn newchat" onClick={() => begin(true)}>Start a new enquiry</button>
+        <button className="link-btn newchat" disabled={busy} onClick={() => begin(true)}>Start a new enquiry</button>
       </footer>
     </div>
   );

@@ -21,7 +21,8 @@ export function extract(text, today = new Date()) {
   const put = (key, value, quote) => { if (f[key] == null) f[key] = { value, quote: quote.trim() }; };
 
   // Who
-  if ((r = text.match(new RegExp(`${NUMW}\\s*(people|persons|person|friends|members|ppl|pax|log|of us|girls|boys|guys|adults|colleagues|students)`, 'i')))) put('size', n(r[1]), r[0]);
+  if ((r = text.match(new RegExp(`(-?\\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s*(people|persons|person|friends|members|ppl|pax|log|of us|girls|boys|guys|adults|colleagues|students|family members|travellers|travelers)`, 'i')))) put('size', n(r[1].replace('-', '')) * (r[1].startsWith('-') ? -1 : 1), r[0]);
+  else if ((r = text.match(/\b(?:for|party of|group of|family of|total)\s+(\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:days?|din|nights?|km|am|pm|kg|k\b|rs|rupees|₹|hours?|hrs?|baje|dec|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|th|st|nd|rd))/i))) put('size', n(r[1]), r[0]);
   else if ((r = text.match(/\b(solo|alone|just me)\b/i))) put('size', 1, r[0]);
   else if ((r = text.match(/\b(a couple|me and my (wife|husband|partner|gf|bf))\b/i))) put('size', 2, r[0]);
   else if ((r = text.match(/\bmy parents\b/i))) put('size', 2, r[0]);
@@ -36,7 +37,7 @@ export function extract(text, today = new Date()) {
   else if ((r = text.match(/\b(tomorrow|kal)\b/i))) put('start', iso(addDays(today, 1)), r[0]);
   else if ((r = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:of\s*)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i)) || (r = text.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(\d{1,2})(?:st|nd|rd|th)?\b/i))) {
     const day = +(r[1].match(/\d/) ? r[1] : r[2]), mon = MON.indexOf((r[1].match(/\d/) ? r[2] : r[1]).slice(0, 3).toLowerCase());
-    let d = new Date(today.getFullYear(), mon, day); if (d < addDays(today, -1)) d = new Date(today.getFullYear() + 1, mon, day);
+    let d = new Date(today.getFullYear(), mon, day); if (d < addDays(today, -60)) d = new Date(today.getFullYear() + 1, mon, day); // "5 Jan" in December means next year
     put('start', iso(d), r[0]);
   } else if ((r = text.match(/\b(next|this|coming)\s+weekend\b/i))) {
     const toSat = (6 - today.getDay() + 7) % 7; put('start', iso(addDays(today, toSat + (r[1].toLowerCase() === 'next' ? 7 : 0))), r[0]);
@@ -45,7 +46,7 @@ export function extract(text, today = new Date()) {
     let k = (DOW.indexOf(r[2].toLowerCase()) - today.getDay() + 7) % 7; if (k === 0) k = 7; if (r[1]?.toLowerCase() === 'next' && k < 7) k += 7;
     put('start', iso(addDays(today, k)), r[0]);
   }
-  if ((r = text.match(new RegExp(`${NUMW}[\\s-]*(days?|din|nights?)`, 'i')))) put('days', Math.min(7, n(r[1]) + (/night/i.test(r[2]) ? 1 : 0)), r[0]);
+  if ((r = text.match(new RegExp(`(\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[\\s-]*(days?|din|nights?)`, 'i')))) put('days', n(r[1]) + (/night/i.test(r[2]) ? 1 : 0), r[0]);
   else if ((r = text.match(/\b(day trip|one day|1 day)\b/i))) put('days', 1, r[0]);
   else if (f._weekend) put('days', 2, f._weekend);
   delete f._weekend;

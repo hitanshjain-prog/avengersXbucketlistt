@@ -68,6 +68,9 @@ export function buildPlan(s) {
     end: i === N - 1 ? dep - 30 : 21.5 * 60, last: i === N - 1, ids: [], timeline: [],
   }));
   if (N === 1) days[0].end = dep - 30;
+  // Same-day trips: nothing earlier than an hour from now
+  const now = new Date();
+  if (days[0].date.toDateString() === now.toDateString()) days[0].start = Math.max(days[0].start, now.getHours() * 60 + now.getMinutes() + 60);
   const unplaced = [];
   for (const k of wantedActivities(s)) {
     const a = activity(k, s);

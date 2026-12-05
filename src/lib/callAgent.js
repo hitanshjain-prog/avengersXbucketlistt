@@ -39,7 +39,7 @@ const ASK = {
 const SAY = {
   hello: { en: (b) => `Namaste, ${b}! What would you like to book?`, hi: (b) => `नमस्ते, ${b}! बताइए, क्या बुक करना है?`, hg: (b) => `Namaste, ${b}! Bataiye, kya book karna hai?` },
   callback: { en: (b, n) => `Hi${n ? ' ' + n : ''}, ${b} here. We missed your call. Planning a Rishikesh trip?`, hi: (b, n) => `नमस्ते${n ? ' ' + n : ''}, ${b} से। आपकी कॉल छूट गई थी। ऋषिकेश ट्रिप प्लान कर रहे हैं?`, hg: (b, n) => `Hi${n ? ' ' + n : ''}, ${b} se. Aapki call miss ho gayi thi. Rishikesh trip plan kar rahe ho?` },
-  start: { en: 'Great, a few quick questions.', hi: 'बढ़िया, बस कुछ सवाल।', hg: 'Badhiya, bas kuch quick sawaal.' },
+  start: { en: 'I can plan and book your Rishikesh trip: rafting, bungee, camping and more. A few quick questions.', hi: 'मैं आपका ऋषिकेश ट्रिप प्लान और बुक कर सकती हूँ: राफ्टिंग, बंजी, कैंपिंग और बहुत कुछ। बस कुछ सवाल।', hg: 'Main aapka Rishikesh trip plan aur book kar sakti hoon: rafting, bungee, camping aur bahut kuch. Bas kuch sawaal.' },
   got: { en: (x) => `Got it: ${x}.`, hi: (x) => `ठीक है: ${x}।`, hg: (x) => `Theek hai: ${x}.` },
   thanks: { en: (n) => `Thanks ${n}.`, hi: (n) => `धन्यवाद ${n} जी।`, hg: (n) => `Thanks ${n} ji.` },
   sorry: { en: 'Sorry, I didn’t catch that.', hi: 'माफ़ कीजिए, समझ नहीं आया।', hg: 'Sorry, samajh nahi aaya.' },
@@ -64,6 +64,21 @@ let CTX = {};
 export function setContext(c) { CTX = c || {}; }
 const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+export function issueLines(c, issues) {
+  const L = c.lang, fmt = (iso) => new Date(iso + 'T00:00').toLocaleDateString(L === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' });
+  return (issues || []).map((x) => {
+    const [k, v] = x.split(':');
+    if (k === 'size0') return { en: 'The group needs at least 1 person.', hi: 'ग्रुप में कम से कम 1 व्यक्ति होना चाहिए।', hg: 'Group mein kam se kam 1 person hona chahiye.' }[L];
+    if (k === 'big') return { en: `For ${v} people our team prepares a group quote; I’ve flagged it for them. I’ll plan for up to 40 for now.`, hi: `${v} लोगों के लिए हमारी टीम ग्रुप कोटेशन बनाएगी; मैंने उन्हें बता दिया है। अभी 40 तक का प्लान बनाती हूँ।`, hg: `${v} logon ke liye team group quote banayegi; maine unhe bata diya. Abhi 40 tak ka plan banati hoon.` }[L];
+    if (k === 'days0') return { en: 'The trip needs at least 1 day.', hi: 'ट्रिप कम से कम 1 दिन की होनी चाहिए।', hg: 'Trip kam se kam 1 din ki honi chahiye.' }[L];
+    if (k === 'days7') return { en: `I can plan up to 7 days at a time, so I’ve planned 7 (you said ${v}).`, hi: `एक बार में 7 दिन तक का प्लान बनता है, इसलिए 7 दिन रखे हैं।`, hg: `Ek baar mein 7 din tak plan hota hai, isliye 7 rakhe hain.` }[L];
+    if (k === 'past') return { en: 'That date has already passed. Please pick today or a later date.', hi: 'वह तारीख निकल चुकी है। आज या आगे की तारीख बताइए।', hg: 'Wo date nikal chuki hai. Aaj ya aage ki date batao.' }[L];
+    if (k === 'far') return { en: `Bookings are open until ${fmt(v)}. Please pick a date before that.`, hi: `बुकिंग ${fmt(v)} तक खुली है। उससे पहले की तारीख बताइए।`, hg: `Booking ${fmt(v)} tak khuli hai. Usse pehle ki date batao.` }[L];
+    if (k === 'budget') return { en: 'That budget doesn’t look right; please give an amount per person, like 2000.', hi: 'बजट सही नहीं लग रहा; प्रति व्यक्ति रकम बताइए, जैसे 2000।', hg: 'Budget sahi nahi lag raha; per person amount batao, jaise 2000.' }[L];
+    return null;
+  }).filter(Boolean);
+}
 
 export const say = (lang, k, ...a) => { const v = SAY[k][lang] ?? SAY[k].en; return typeof v === 'function' ? v(...a) : v; };
 
@@ -140,9 +155,9 @@ export function hear(text, lastKey) {
   const f = extract(text);
   const t = text.trim(), r = (re) => t.match(re);
   let m;
-  if (lastKey === 'size' && !f.size && (m = r(/\b(\d{1,2})\b/))) f.size = { value: +m[1], quote: m[0] };
-  if (lastKey === 'days' && !f.days && (m = r(/\b(\d)\b/))) f.days = { value: Math.min(7, +m[1]), quote: m[0] };
-  if (lastKey === 'budget' && !f.budget && (m = r(/(\d[\d,]*)\s*(k|thousand|hazaar|hazar)?/i))) f.budget = { value: { amount: +m[1].replace(/,/g, '') * (m[2] ? 1000 : 1), per: true }, quote: m[0] };
+  if (lastKey === 'size' && !f.size && (m = r(/(-?\d{1,4})/))) f.size = { value: +m[1], quote: m[0] };
+  if (lastKey === 'days' && !f.days && (m = r(/(-?\d{1,3})/))) f.days = { value: +m[1], quote: m[0] };
+  if (lastKey === 'budget' && !f.budget && (m = r(/(-?\s*\d[\d,]*)\s*(k|thousand|hazaar|hazar)?/i))) f.budget = { value: { amount: +m[1].replace(/[,\s]/g, '') * (m[2] ? 1000 : 1), per: true }, quote: m[0] };
   if ((lastKey === 'leave' || lastKey === 'depart') && !f[lastKey] && (m = r(/(\d{1,2})(?::(\d\d))?\s*(am|pm|baje)?/i))) {
     const h = +m[1] + (/pm/i.test(m[3] || '') && +m[1] < 12 ? 12 : 0); f[lastKey] = { value: `${String(h).padStart(2, '0')}:${m[2] || '00'}`, quote: m[0] };
   }
@@ -159,8 +174,27 @@ export function hear(text, lastKey) {
 }
 
 // Write what was heard into the form; later answers replace earlier ones
+const WINDOW_DAYS = 36; // how far ahead bookings are open
+const isoToday = () => isoDay(new Date());
 export function merge(c, found) {
-  const s = { ...c.state }, fields = { ...c.meta.fields }, got = [];
+  const s = { ...c.state }, fields = { ...c.meta.fields }, got = [], issues = [];
+  // Check answers before accepting them
+  if (found.size) {
+    const v = found.size.value;
+    if (!(v >= 1)) { issues.push('size0'); delete found.size; }
+    else if (v > 40) { issues.push('big:' + v); found.size.value = Math.min(v, 40); }
+  }
+  if (found.days) {
+    const v = found.days.value;
+    if (!(v >= 1)) { issues.push('days0'); delete found.days; }
+    else if (v > 7) { issues.push('days7:' + v); found.days.value = 7; }
+  }
+  if (found.start) {
+    const last = isoDay(new Date(Date.now() + WINDOW_DAYS * 864e5));
+    if (found.start.value < isoToday()) { issues.push('past'); delete found.start; }
+    else if (found.start.value > last) { issues.push('far:' + last); delete found.start; }
+  }
+  if (found.budget && !(found.budget.value.amount >= 100)) { issues.push('budget'); delete found.budget; }
   const set = (k, patch, quote) => { Object.assign(s, patch); fields[k] = { src: 'call', quote }; got.push(k); };
   for (const k of ['name', 'start', 'days', 'depart', 'origin', 'leave', 'stay', 'stretch', 'budget', 'pickup', 'food', 'notes']) if (found[k]) set(k, { [k]: found[k].value }, found[k].quote);
   if (found.origin && ['local', 'dehradunAir'].includes(found.origin.value)) s.originName = null;
@@ -170,14 +204,14 @@ export function merge(c, found) {
   if (found.interests) set('interests', { interests: [...new Set([...(fields.interests?.src === 'call' ? s.interests : []), ...found.interests.value])] }, found.interests.quote);
   if (found.interests && s.interests.join() === had && c.meta.fields.interests) got.splice(got.indexOf('interests'), 1);
   if (found.size) set('size', { size: found.size.value }, found.size.quote);
-  const members = Array.from({ length: s.size }, (_, i) => s.members[i] || { a: 25, w: 70 });
+  const members = Array.from({ length: Math.min(40, s.size) }, (_, i) => s.members[i] || { a: 25, w: 70 });
   for (const [key, attr] of [['ages', 'a'], ['weights', 'w']]) {
     const v = found[key]?.value || [];
     v.forEach((x, i) => { const j = members.length - v.length + i; if (j >= 0) members[j] = { ...members[j], [attr]: x }; });
     if (v.length) { fields.members = { src: 'call', quote: found[key].quote, partial: v.length < members.length }; got.push('members'); }
   }
   s.members = members;
-  return { ...c, state: s, meta: { ...c.meta, fields }, got: [...new Set(got)] };
+  return { ...c, state: s, meta: { ...c.meta, fields }, got: [...new Set(got)], issues };
 }
 
 export function echo(c, keys) {
@@ -291,7 +325,7 @@ export function respond(call, raw, { faqs = SEED_FAQS } = {}) {
       return { ...c, phase: 'done', outcome: 'booked', booking: { id, ...c.quote }, says: [...c.says, say(c.lang, 'booked', id)] };
     }
     const m = merge(c, hear(text, null));
-    if (m.got.length) return askNext({ ...m, says: [...c.says, echo(m, m.got)].filter(Boolean) });
+    if (m.got.length || m.issues.length) return { ...askNext({ ...m, says: [...c.says, echo(m, m.got), ...issueLines(m, m.issues)].filter(Boolean) }), issues: m.issues };
     if (NO.test(text)) return { ...c, says: [...c.says, say(c.lang, 'change')] };
     if (faq) return { ...c, says: [...c.says, say(c.lang, 'confirmAgain')] };
     c.misses += 1;
@@ -300,7 +334,8 @@ export function respond(call, raw, { faqs = SEED_FAQS } = {}) {
   }
 
   const m = merge(c, hear(text, faq ? null : c.lastKey)); // a question isn't an answer
-  if (m.got.length) { m.misses = 0; return askNext({ ...m, says: [...c.says, echo(m, m.got.filter((k) => k !== 'members'))].filter(Boolean) }); }
+  if (m.issues.length && !m.got.length) { const n = askNext({ ...m, misses: 0, says: [...c.says, ...issueLines(m, m.issues)] }); return { ...n, issues: m.issues }; }
+  if (m.got.length) { m.misses = 0; return { ...askNext({ ...m, says: [...c.says, echo(m, m.got.filter((k) => k !== 'members')), ...issueLines(m, m.issues)].filter(Boolean) }), issues: m.issues }; }
   if (c.phase === 'intent') return askNext({ ...c, says: [...c.says, ...(faq ? [] : [say(c.lang, 'start')])] });
   if (faq) return { ...c, says: [...c.says, c.lastKey ? ASK[c.lang][c.lastKey] : ''].filter(Boolean) };
   c.misses += 1;

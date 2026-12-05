@@ -29,6 +29,9 @@ const HANDOVER = {
 const PRICE = /\b(price|prices|cost|rate|rates|charges?|fees?|kitna|kitne ka|kitne ki|how much|paisa|rupees?)\b/i;
 const AVAIL = /\b(availab\w*|slots?|seats?|timings?|time ?table|khali|open on|free on|book(ing)? for|kab)\b/i;
 const NEXTKEY = (c) => missingKeys(c)[0];
+const NOT_OFFERED = /\b(paragliding|para ?gliding|scuba|diving|sky ?diving|zip ?line|zipline|ziplining|flying fox|rock climbing|rappelling|river crossing|safari|jungle safari|hot air balloon|snorkel\w*|surfing|skiing|ski|cycling|biking|atv|quad|horse riding|elephant|cruise|boating|paintball|go ?kart\w*|helicopter)\b/i;
+const OFFER_Q = /\b(do you (have|offer|do|organi[sz]e|run)|is there|are there|can (i|we) (do|try|book)|available|offer)\b/i;
+const OFFERS = { en: 'We offer river rafting (9, 16 or 24 km), bungee jumping, giant swing, kayaking, Kunjapuri sunrise trip, yoga, Neer Garh waterfall hike, riverside camping, and the Ganga Aarti.', hi: 'हम राफ्टिंग (9, 16 या 24 km), बंजी जंप, जायंट स्विंग, कयाकिंग, कुंजापुरी सूर्योदय, योग, नीर गढ़ झरना ट्रेक, कैंपिंग और गंगा आरती कराते हैं।', hg: 'Hum rafting (9, 16 ya 24 km), bungee, giant swing, kayaking, Kunjapuri sunrise, yoga, Neer Garh waterfall trek, camping aur Ganga Aarti karwate hain.' };
 
 const catOf = (k) => ACTIVITIES[k].cat;
 const optionFor = (k) => { const L = OPTIONS[k] || []; return L.find((o) => o.op === 'own') || L[0] || ACTIVITIES[k]; };
@@ -109,10 +112,26 @@ export async function turn(call, text, { faqs, conversationId }) {
     return { call: c, status, promises, tickets };
   }
 
-  // 2. Straight questions about prices or seats, answered from the operator's data
+  // 2. Things we don't offer, or "what do you have?": answer from the operator's list, never invent
+  const isQ0 = /\?|^(what|how|is|are|do|does|can|kya|kitna|when|kab)\b/i.test(text.trim());
+  const nope = text.match(NOT_OFFERED);
+  if (nope && !matchActs(text).length) {
+    const L = c.lang, act = nope[0].toLowerCase();
+    c = { ...merge(c, hear(text, null)), says: [{ en: `Sorry, we don’t offer ${act}.`, hi: `माफ़ कीजिए, ${act} हम नहीं कराते।`, hg: `Sorry, ${act} hum nahi karwate.` }[L], OFFERS[L]] };
+    promises.push({ kind: 'price', text: `Told the customer we don't offer ${act}.` });
+    const next = cont(c); if (next) c.says.push(next);
+    return { call: c, status, promises, tickets };
+  }
+  if ((OFFER_Q.test(text) || /\b(what|which) (activities|things|adventures)\b|\b(activities|options) (list|available)\b/i.test(text)) && !matchActs(text).length && isQ0) {
+    c = { ...c, says: [OFFERS[c.lang]] };
+    const next = cont(c); if (next) c.says.push(next);
+    return { call: c, status, promises, tickets };
+  }
+
+  // 3. Straight questions about prices or seats, answered from the operator's data
   const isQ = /\?|^(what|how|is|are|do|does|can|kya|kitna|when|kab)\b/i.test(text.trim());
   if (PRICE.test(text) && (isQ || !NEXTKEY(c) || c.phase === 'intent')) {
-    const a = priceAnswer(text, c);
+    const a = priceAnswer(text, c) || (isQ || c.phase === 'intent' ? priceAnswer('rafting bungee swing kayak camp', c) : null);
     if (a) {
       const m = merge(c, hear(text, null)); c = { ...m, says: [a] };
       promises.push({ kind: 'price', text: a });
@@ -168,6 +187,13 @@ export async function turn(call, text, { faqs, conversationId }) {
   // 5. Everything else: the form-filling conversation
   const n = respond(c, text, { faqs });
   if (n.phase === 'confirm' && n.says.some((x) => /Total|कुल/.test(x))) promises.push({ kind: 'quote', text: n.quote.text });
+  if ((n.issues || []).some((x) => x.startsWith('big:'))) tickets.push({ reason: 'other', question: `Large group: ${n.issues.find((x) => x.startsWith('big:')).split(':')[1]} people. Needs a group quote. "${text}"` });
+  if (n.phase === 'done' && /could not/i.test(n.reason || '')) {
+    // didn't understand twice: show an example instead of bothering the team
+    const L = n.lang, k = NEXTKEY(n);
+    const help = { en: 'Sorry, I’m not sure what you mean. You can write it all at once, like “4 friends from Delhi, rafting on 20 Dec, 2 days”. Or ask to talk to our team.', hi: 'माफ़ कीजिए, समझ नहीं आया। आप एक बार में लिख सकते हैं, जैसे “दिल्ली से 4 दोस्त, 20 दिसंबर को राफ्टिंग, 2 दिन”। या टीम से बात करने को कहें।', hg: 'Sorry, samajh nahi aaya. Ek baar mein likh do, jaise “Delhi se 4 dost, 20 Dec ko rafting, 2 din”. Ya team se baat karne ko bolo.' }[L];
+    return { call: { ...n, phase: n.quote && !k ? 'confirm' : 'collect', outcome: null, misses: 0, lastKey: k || null, says: [help, ...(k ? [ASK[L][k]] : [])] }, status, promises, tickets };
+  }
   if (n.phase === 'done') {
     // the chat never hangs up: a hand-over becomes a ticket and the conversation stays open
     tickets.push({ reason: n.outcome === 'ticket' ? 'refund' : 'other', question: `${n.reason || 'Needs a person'}: "${text}"` });
