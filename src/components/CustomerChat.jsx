@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SEED_FAQS } from '../data/catalog.js';
 import { OPERATOR, startCall, turn, profileOf, suggestions, dueCheckins, journeySteps } from '../lib/chatAgent.js';
-import { rpc, sendEmailCode, verifyEmailCode, refreshSession } from '../lib/db.js';
+import { rpc, sendEmailCode, verifyEmailCode, refreshSession, setAuthToken } from '../lib/db.js';
 import { LANGS } from '../lib/callAgent.js';
 import { rupees, fmtTime, toMin, shortName } from '../lib/planner.js';
 import Icon from './Icon.jsx';
@@ -56,7 +56,7 @@ export default function CustomerChat() {
     if (!s || (s.email || '').toLowerCase() !== mail.toLowerCase()) return null;
     if (s.expires - Date.now() > 60000) return s;
     const n = s.refresh ? await refreshSession(s.refresh) : null;
-    if (n) { saveSession(n); return n; }
+    if (n) { n.email = n.email || s.email; saveSession(n); return n; }
     return null;
   }
 
@@ -97,7 +97,17 @@ export default function CustomerChat() {
     catch (e) { setErr(e.message); }
     setBusy(false);
   }
-  const signOut = () => { store.set('tf-session', ''); setStage('login'); setConv(null); setCall(null); setMsgs([]); setCode(''); };
+  // Keep the sign-in fresh while the chat is open (tokens last an hour)
+  useEffect(() => {
+    if (stage !== 'chat') return;
+    const id = setInterval(async () => {
+      const s = readSession(); if (!s?.refresh || s.expires - Date.now() > 10 * 60000) return;
+      const n = await refreshSession(s.refresh).catch(() => null);
+      if (n) { n.email = n.email || s.email; saveSession(n); setAuthToken(n.token); }
+    }, 60000);
+    return () => clearInterval(id);
+  }, [stage]);
+  const signOut = () => { store.set('tf-session', ''); setAuthToken(null); setStage('login'); setConv(null); setCall(null); setMsgs([]); setCode(''); };
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs.length, busy]);
   // Replies typed by the operator's team appear here
@@ -133,6 +143,7 @@ export default function CustomerChat() {
     try {
       const s = session || await sessionFor(email.trim());
       if (!s) { setStage('login'); throw new Error('Please verify your email again.'); }
+      setAuthToken(s.token);
       const r = await rpc('tf_start_verified', { p_phone: p, p_name: name.trim() }, s.token);
       custRef.current = r.customer; store.set('tf-phone', r.customer.phone); store.set('tf-lang-chat', lang);
       const profile = r.customer.profile || {};

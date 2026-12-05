@@ -4,9 +4,14 @@
 export const SUPABASE_URL = import.meta.env?.VITE_SUPABASE_URL || 'https://wbejkbaaqsntbcwvsehy.supabase.co';
 const KEY = import.meta.env?.VITE_SUPABASE_KEY || 'sb_publishable_QlVLSTdnbTQrlXoTPiOWlA_4YCG_sFa';
 
+// The signed-in customer's token; customer functions only work for their own chats
+let authToken = null;
+export const setAuthToken = (t) => { authToken = t || null; };
+
 export async function rpc(fn, args = {}, token = null) {
   const headers = { apikey: KEY, 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const t = token || authToken;
+  if (t) headers.Authorization = `Bearer ${t}`;
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
     method: 'POST', headers, body: JSON.stringify(args),
   });

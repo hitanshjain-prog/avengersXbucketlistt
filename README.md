@@ -7,6 +7,10 @@
 
 Made-up operator (**Ganga Adventures, Rishikesh**) and made-up data. No real payments.
 
+## Backend
+
+Supabase (Postgres + Auth). Tables, functions, security rules, seed data and the email one-time code setup are in [`supabase/`](supabase/README.md). Customers verify their email with a 6-digit code before chatting, and can only see their own chats.
+
 ## How the live assistant works
 - **One operator's data.** Activities, prices and rules come from `src/data/catalog.js`. Seats per slot live in Supabase (`slots` table, 4 weeks ahead).
 - **Never promises what isn't there.** Before every quote the chat loads live seats, and the planner skips any slot without enough seats for the group. If a rafting stretch is full it tries the other stretches, otherwise it says so and asks for another date. "Yes" holds the seats in one database transaction (`tf_hold`), all or nothing; a slot that filled meanwhile is never confirmed. Holds expire after 2 hours and the seats go back.
@@ -134,4 +138,3 @@ The bridge (`server/index.js`) answers real calls with the same agent as the Cal
 - **Indian numbers:** a +91 Twilio number needs Twilio's regulatory documents. Until then, use a US or UK Twilio number with forwarding. Exotel and Plivo also sell Indian numbers, but their webhooks differ, so `voice()` in `server/index.js` would need adapting.
 - **How speech works here:** Twilio's `<Gather input="speech">` recognises each answer (en-IN for English and Hinglish, hi-IN for Hindi). The agent replies with `<Say>`, then listens again. Hindi answers arrive in Devanagari, and `romanize()` in `callAgent.js` maps them to the words the form understands.
 - **Faster, more natural calls:** for lower delay and talking over the agent on the phone, move to Twilio ConversationRelay (a WebSocket stream). The `respond()` loop stays the same.
-# avengersXbucketlistt
