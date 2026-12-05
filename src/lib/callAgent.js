@@ -37,7 +37,7 @@ const ASK = {
 
 // Everything else the agent says, in each language
 const SAY = {
-  hello: { en: (b) => `Namaste, ${b}! What would you like to book?`, hi: (b) => `नमस्ते, ${b}! बताइए, क्या बुक करना है?`, hg: (b) => `Namaste, ${b}! Bataiye, kya book karna hai?` },
+  hello: { en: (b, n) => `Namaste${n ? ' ' + n : ''}! This is ${b}. What would you like to book?`, hi: (b, n) => `नमस्ते${n ? ' ' + n + ' जी' : ''}! ${b} से बात कर रहे हैं। बताइए, क्या बुक करना है?`, hg: (b, n) => `Namaste${n ? ' ' + n + ' ji' : ''}! ${b} se baat kar rahe hain. Bataiye, kya book karna hai?` },
   callback: { en: (b, n) => `Hi${n ? ' ' + n : ''}, ${b} here. We missed your call. Planning a Rishikesh trip?`, hi: (b, n) => `नमस्ते${n ? ' ' + n : ''}, ${b} से। आपकी कॉल छूट गई थी। ऋषिकेश ट्रिप प्लान कर रहे हैं?`, hg: (b, n) => `Hi${n ? ' ' + n : ''}, ${b} se. Aapki call miss ho gayi thi. Rishikesh trip plan kar rahe ho?` },
   start: { en: 'I can plan and book your Rishikesh trip: rafting, bungee, camping and more. A few quick questions.', hi: 'मैं आपका ऋषिकेश ट्रिप प्लान और बुक कर सकती हूँ: राफ्टिंग, बंजी, कैंपिंग और बहुत कुछ। बस कुछ सवाल।', hg: 'Main aapka Rishikesh trip plan aur book kar sakti hoon: rafting, bungee, camping aur bahut kuch. Bas kuch sawaal.' },
   got: { en: (x) => `Got it: ${x}.`, hi: (x) => `ठीक है: ${x}।`, hg: (x) => `Theek hai: ${x}.` },
@@ -180,7 +180,7 @@ export function newCall({ base, askKeys, lang = 'en', allowed = ['en', 'hi', 'hg
   const order = ['name', ...QUESTIONS.map((q) => q.key).filter((k) => k !== 'name' && keys.includes(k))];
   if (!allowed.includes(lang)) lang = allowed[0] || 'en';
   const fields = name ? { name: { src: 'profile', quote: name } } : {};
-  const open = direction === 'out' ? say(lang, 'callback', business, name) : (greeting?.trim() || say(lang, 'hello', business));
+  const open = direction === 'out' ? say(lang, 'callback', business, name) : (greeting?.trim() || say(lang, 'hello', business, name ? String(name).split(' ')[0] : ''));
   return { phase: 'intent', lang, allowed, order, state: { ...base, name: name || '' }, meta: { fields, text: '', questions: [] }, lastKey: null, misses: 0, phone, direction, says: [open], booking: null, outcome: null };
 }
 

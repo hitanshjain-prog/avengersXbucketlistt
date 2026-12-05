@@ -130,8 +130,8 @@ function availAnswer(text, c, inv) {
 }
 
 // Start a conversation; returning customers keep what they told us last time
-export function startCall({ profile = {}, phone, lang = 'en', returning, base }) {
-  let c = newCall({ base, askKeys: ASK_KEYS, lang: profile.lang || lang, phone, business: OPERATOR.name });
+export function startCall({ profile = {}, phone, lang = 'en', returning, base, name }) {
+  let c = newCall({ base, askKeys: ASK_KEYS, lang: profile.lang || lang, phone, name: name || undefined, business: OPERATOR.name });
   c.order = ['name', 'start', 'days', 'origin', 'travel', 'leave', 'stay', 'size', 'interests', 'budget'];
   if (returning && profile.name) {
     const keep = {};
@@ -279,9 +279,9 @@ export async function turn(call, text, { faqs, conversationId }) {
     try {
       const h = items.length ? await rpc('tf_hold', { p_conv: conversationId, p_items: items, p_total: Math.round(c.quote.total) }) : { id: null };
       const until = h.expires_at ? new Date(h.expires_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '';
-      const line = c.lang === 'hi' ? `हो गया! बुकिंग ID ${h.id}। आपकी सीटें ${until} तक होल्ड हैं। हमारी टीम पेमेंट की जानकारी भेजेगी (डेमो: कोई असली पेमेंट नहीं)।`
-        : c.lang === 'hg' ? `Ho gaya! Booking ID ${h.id}. Seats ${until} tak hold hain. Team payment details bhejegi (demo: koi real payment nahi).`
-        : `Done! Booking ID ${h.id}. Your seats are held until ${until}. Our team will send payment details (demo: no real payment is taken).`;
+      const line = c.lang === 'hi' ? `हो गया! बुकिंग ID ${h.id}। आपकी सीटें ${until} तक होल्ड हैं। हमारी टीम पुष्टि करके पेमेंट की जानकारी भेजेगी।`
+        : c.lang === 'hg' ? `Ho gaya! Booking ID ${h.id}. Seats ${until} tak hold hain. Team confirm karke payment details bhejegi.`
+        : `Done! Booking ID ${h.id}. Your seats are held until ${until}. Our team will confirm and share payment details.`;
       const journey = buildJourney(items, stayLabel(c.state));
       const nextUp = journey ? { en: ` I’ll stay with you on this chat: a reminder the evening before, when to leave ${journey.items[0].from}, a check that you’ve reached ${journey.items[0].meet}, and after each activity.`, hi: ' मैं इसी चैट पर साथ रहूँगी: एक दिन पहले याद, कब निकलना है, पहुँचे या नहीं, और हर एक्टिविटी के बाद।', hg: ' Main isi chat pe saath rahungi: ek din pehle reminder, kab nikalna hai, pahunche ya nahi, aur har activity ke baad.' }[c.lang] : '';
       c = { ...c, phase: 'done', outcome: 'booked', booking: { id: h.id, total: c.quote.total, expires_at: h.expires_at }, journey, says: [line + nextUp] };

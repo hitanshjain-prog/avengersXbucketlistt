@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SEED_FAQS } from '../data/catalog.js';
 import { OPERATOR, startCall, turn, profileOf, suggestions, dueCheckins, journeySteps } from '../lib/chatAgent.js';
-import { rpc } from '../lib/db.js';
+import { rpc, sendEmailCode, verifyEmailCode, refreshSession } from '../lib/db.js';
 import { LANGS } from '../lib/callAgent.js';
 import { rupees, fmtTime, toMin, shortName } from '../lib/planner.js';
 import Icon from './Icon.jsx';
@@ -24,13 +24,18 @@ const cleanPhone = (v) => {
   return d.slice(0, 10);
 };
 const validPhone = (d) => /^[6-9]\d{9}$/.test(d);
+const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e) && e.length <= 120;
+const maskEmail = (e) => e.replace(/^(.{2})[^@]*(@.*)$/, (m, a, b) => a + '•••' + b);
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
 // What a customer sees on their phone: a chat with the operator's booking assistant
 export default function CustomerChat() {
   const [stage, setStage] = useState('login');
   const [phone, setPhone] = useState(() => { const p = cleanPhone(store.get('tf-phone')); return validPhone(p) ? p : ''; });
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => store.get('tf-name') || '');
+  const [email, setEmail] = useState(() => store.get('tf-email') || '');
+  const [code, setCode] = useState('');
+  const [wait, setWait] = useState(0);
   const [lang, setLang] = useState(store.get('tf-lang-chat') || 'en');
   const [err, setErr] = useState('');
   const [msgs, setMsgs] = useState([]);
@@ -41,6 +46,58 @@ export default function CustomerChat() {
   const [listening, setListening] = useState(false);
   const lastId = useRef(0), end = useRef(null), callRef = useRef(null), custRef = useRef(null);
   callRef.current = call;
+
+  useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait((w) => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
+  const readSession = () => { try { return JSON.parse(store.get('tf-session') || 'null'); } catch { return null; } };
+  const saveSession = (s) => store.set('tf-session', JSON.stringify(s));
+  // A signed-in session for this email, refreshed if it has expired
+  async function sessionFor(mail) {
+    const s = readSession();
+    if (!s || (s.email || '').toLowerCase() !== mail.toLowerCase()) return null;
+    if (s.expires - Date.now() > 60000) return s;
+    const n = s.refresh ? await refreshSession(s.refresh) : null;
+    if (n) { saveSession(n); return n; }
+    return null;
+  }
+
+  function checkForm() {
+    const p = cleanPhone(phone);
+    if (!/^[\p{L}][\p{L} .'-]{1,39}$/u.test(name.trim())) return 'Please enter your name (letters only).';
+    if (!validPhone(p)) return 'Enter a valid 10-digit mobile number, starting with 6, 7, 8 or 9.';
+    if (!validEmail(email.trim())) return 'Enter a valid email address. We send your one-time code there.';
+    return '';
+  }
+  async function requestCode() {
+    const bad = checkForm(); if (bad) { setErr(bad); return; }
+    setErr(''); setBusy(true);
+    try {
+      const mail = email.trim().toLowerCase();
+      store.set('tf-email', mail); store.set('tf-name', name.trim());
+      const s = await sessionFor(mail);
+      if (s) { setBusy(false); return begin(false, s); }
+      await sendEmailCode(mail, { name: name.trim(), phone: cleanPhone(phone) });
+      setCode(''); setWait(60); setStage('otp');
+    } catch (e) { setErr(e.message); }
+    setBusy(false);
+  }
+  async function verify() {
+    const c = code.replace(/\D/g, '');
+    if (c.length < 6) { setErr('Enter the code from the email.'); return; }
+    setErr(''); setBusy(true);
+    try {
+      const s = await verifyEmailCode(email.trim().toLowerCase(), c);
+      saveSession(s); setBusy(false); return begin(false, s);
+    } catch (e) { setErr(e.message); }
+    setBusy(false);
+  }
+  async function resend() {
+    if (wait > 0 || busy) return;
+    setErr(''); setBusy(true);
+    try { await sendEmailCode(email.trim().toLowerCase(), { name: name.trim(), phone: cleanPhone(phone) }); setWait(60); setCode(''); }
+    catch (e) { setErr(e.message); }
+    setBusy(false);
+  }
+  const signOut = () => { store.set('tf-session', ''); setStage('login'); setConv(null); setCall(null); setMsgs([]); setCode(''); };
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs.length, busy]);
   // Replies typed by the operator's team appear here
@@ -68,14 +125,15 @@ export default function CustomerChat() {
   }
   useEffect(() => { if (!conv) return; const id = setInterval(() => checkin(false), 30000); checkin(false); return () => clearInterval(id); }, [conv, call?.journey?.stage]);
 
-  async function begin(fresh = false) {
+  async function begin(fresh = false, session = null) {
     setErr('');
     const p = cleanPhone(phone);
-    if (!validPhone(p)) { setErr('Enter a valid 10-digit mobile number, starting with 6, 7, 8 or 9.'); return; }
-    if (name.trim() && !/^[\p{L} .'-]{2,40}$/u.test(name.trim())) { setErr('Name can only have letters and spaces.'); return; }
+    const bad = checkForm(); if (bad) { setErr(bad); setStage('login'); return; }
     setBusy(true);
     try {
-      const r = await rpc('tf_start', { p_phone: p, p_name: name.trim() || null });
+      const s = session || await sessionFor(email.trim());
+      if (!s) { setStage('login'); throw new Error('Please verify your email again.'); }
+      const r = await rpc('tf_start_verified', { p_phone: p, p_name: name.trim() }, s.token);
       custRef.current = r.customer; store.set('tf-phone', r.customer.phone); store.set('tf-lang-chat', lang);
       const profile = r.customer.profile || {};
       if (!fresh && r.conversation?.state) {
@@ -84,7 +142,7 @@ export default function CustomerChat() {
         lastId.current = r.messages.length ? r.messages[r.messages.length - 1].id : 0;
         setMsgs([...r.messages.map((m) => ({ id: m.id, who: m.who, text: m.text })), { id: 'wb', who: 'system', text: `Welcome back${r.customer.name ? ', ' + r.customer.name : ''}. Carry on where you left off.` }]);
       } else {
-        let c = startCall({ profile: { ...profile, lang }, phone: p, lang, returning: !!profile.name, base: BASE() });
+        let c = startCall({ profile: { ...profile, lang }, phone: p, lang, returning: !!profile.name, base: BASE(), name: name.trim() });
         if (!profile.name && name.trim()) { c.state.name = name.trim(); c.meta.fields.name = { src: 'profile', quote: 'entered at start' }; c.order = c.order.filter((k) => k !== 'name'); }
         const id = await rpc('tf_new_conversation', { p_customer: r.customer.id, p_state: c, p_lang: c.lang });
         const last = await rpc('tf_save', { p_conv: id, p_state: c, p_status: 'open', p_lang: c.lang, p_profile: profileOf(c, p), p_messages: c.says.map((x) => ({ who: 'ai', text: x })), p_promises: [], p_tickets: [] });
@@ -130,18 +188,40 @@ export default function CustomerChat() {
         <div className="cust-brand"><span className="mark"><Icon name="route" size={22} /></span><div><b>{OPERATOR.name}</b><small>Rafting · bungee · camping · {OPERATOR.place}</small></div></div>
         <h1>Plan and book your Rishikesh trip in 2 minutes</h1>
         <p className="muted">Chat with our booking assistant. It checks live seats, gives exact prices, and hands safety or refund questions to our team.</p>
-        <form onSubmit={(e) => { e.preventDefault(); begin(); }} className="cust-form">
-          <label className="field"><span>Your name</span><input value={name} onChange={(e) => setName(e.target.value.replace(/[^\p{L} .'-]/gu, '').slice(0, 40))} placeholder="Optional" autoComplete="given-name" maxLength={40} /></label>
+        <form onSubmit={(e) => { e.preventDefault(); requestCode(); }} className="cust-form">
+          <label className="field"><span>Your name</span><input value={name} onChange={(e) => { setName(e.target.value.replace(/[^\p{L} .'-]/gu, '').slice(0, 40)); setErr(''); }} placeholder="e.g. Riya Sharma" autoComplete="name" maxLength={40} required /></label>
           <label className="field"><span>Mobile number</span>
             <div className={`phonein ${phone && !validPhone(phone) ? 'bad' : ''}`}><span>+91</span>
               <input value={phone} onChange={(e) => { setPhone(cleanPhone(e.target.value)); setErr(''); }} inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" maxLength={14} required aria-describedby="phonehint" /></div>
-            <small id="phonehint" className={phone && !validPhone(phone) ? 'bad' : 'muted'}>{phone && !validPhone(phone) ? (phone.length < 10 ? `${10 - phone.length} more digit${phone.length === 9 ? '' : 's'}` : 'Indian mobile numbers start with 6, 7, 8 or 9') : '10-digit mobile. Made-up numbers are fine for the demo.'}</small>
+            <small id="phonehint" className={phone && !validPhone(phone) ? 'bad' : 'muted'}>{phone && !validPhone(phone) ? (phone.length < 10 ? `${10 - phone.length} more digit${phone.length === 9 ? '' : 's'}` : 'Indian mobile numbers start with 6, 7, 8 or 9') : 'Your 10-digit mobile number'}</small>
           </label>
+          <label className="field"><span>Email</span><input type="email" value={email} onChange={(e) => { setEmail(e.target.value.replace(/\s/g, '').slice(0, 120)); setErr(''); }} placeholder="you@example.com" autoComplete="email" inputMode="email" required />
+            <small className={email && !validEmail(email) ? 'bad' : 'muted'}>{email && !validEmail(email) ? 'Check the email address' : 'We email you a one-time code to confirm it’s you'}</small></label>
           <div className="langpick" role="group" aria-label="Language">{Object.entries(LANGS).map(([k, L]) => <button type="button" key={k} aria-pressed={lang === k} onClick={() => setLang(k)}>{L.label}</button>)}</div>
           {err && <p className="note-warn">{err}</p>}
-          <button className="btn primary full big" disabled={busy || !validPhone(phone)}>{busy ? 'Starting…' : 'Start chat'}</button>
+          <button className="btn primary full big" disabled={busy || !validPhone(phone) || name.trim().length < 2 || !validEmail(email)}>{busy ? 'Please wait…' : 'Send code'}</button>
         </form>
-        <p className="muted sm">Made-up operator and data for The Next Bet. No real bookings or payments. Use the same number again and it remembers you.</p>
+        <p className="muted sm">Use the same number and email next time and we’ll remember your trip. Built by team avengers for The Next Bet × bucketlistt; Ganga Adventures is a sample operator and no payments are taken.</p>
+      </div>
+    </div>
+  );
+
+  if (stage === 'otp') return (
+    <div className="cust">
+      <div className="cust-card fade-in">
+        <div className="cust-brand"><span className="mark"><Icon name="route" size={22} /></span><div><b>{OPERATOR.name}</b><small>Confirm your email</small></div></div>
+        <h1>Enter your code</h1>
+        <p className="muted">We sent a one-time code to <b>{maskEmail(email.trim())}</b>. It can take a minute; check spam too.</p>
+        <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="cust-form">
+          <label className="field"><span>One-time code</span>
+            <input className="otp" value={code} onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 8)); setErr(''); }} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" maxLength={8} autoFocus required /></label>
+          {err && <p className="note-warn">{err}</p>}
+          <button className="btn primary full big" disabled={busy || code.length < 6}>{busy ? 'Checking…' : 'Verify and start chat'}</button>
+        </form>
+        <div className="otp-row">
+          <button type="button" className="btn ghost" onClick={resend} disabled={wait > 0 || busy}>{wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}</button>
+          <button type="button" className="btn ghost" onClick={() => { setStage('login'); setErr(''); }}>Change email</button>
+        </div>
       </div>
     </div>
   );
@@ -153,6 +233,7 @@ export default function CustomerChat() {
         <span className="mark"><Icon name="route" size={18} /></span>
         <div><b>{OPERATOR.name}</b><small>{busy ? 'typing…' : `Booking assistant · you: +91 ${String(custRef.current?.phone || phone).replace(/(\d{5})(\d{5})/, '$1 $2')}`}</small></div>
         <div className="langpick sm" role="group" aria-label="Language">{Object.entries(LANGS).map(([k, L]) => <button key={k} aria-pressed={(call?.lang || lang) === k} onClick={() => switchLang(k)}>{L.label}</button>)}</div>
+        <button className="btn ghost sm" onClick={signOut} title="Sign out">Sign out</button>
       </header>
       <main className="cust-msgs" aria-live="polite">
         {msgs.map((m) => m.who === 'system' ? <p key={m.id} className="csys">{m.text}</p> : (

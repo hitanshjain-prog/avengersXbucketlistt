@@ -4,9 +4,11 @@
 export const SUPABASE_URL = import.meta.env?.VITE_SUPABASE_URL || 'https://wbejkbaaqsntbcwvsehy.supabase.co';
 const KEY = import.meta.env?.VITE_SUPABASE_KEY || 'sb_publishable_QlVLSTdnbTQrlXoTPiOWlA_4YCG_sFa';
 
-export async function rpc(fn, args = {}) {
+export async function rpc(fn, args = {}, token = null) {
+  const headers = { apikey: KEY, 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-    method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args),
+    method: 'POST', headers, body: JSON.stringify(args),
   });
   const text = await r.text();
   const body = text ? JSON.parse(text) : null;
@@ -23,4 +25,32 @@ export async function loadInventory(from = new Date()) {
   const inv = {};
   for (const r of rows) inv[`${r.activity}|${r.day}|${r.slot}`] = { capacity: r.capacity, held: r.held };
   return inv;
+}
+
+// ---- Email one-time code (Supabase Auth) ----
+const authErr = (status, body) => {
+  const code = body?.error_code || body?.code || '';
+  const msg = body?.msg || body?.message || body?.error_description || '';
+  if (status === 429 || /rate limit/i.test(msg)) return 'Too many codes asked for. Please wait a minute and try again.';
+  if (/not_authorized|not authorized/i.test(code + msg)) return 'We could not send a code to this email right now. Please try another email or contact the team.';
+  if (/otp_expired|expired|invalid/i.test(code + msg)) return 'That code is wrong or has expired. Check the latest email, or ask for a new code.';
+  if (/email_address_invalid|invalid.*email/i.test(code + msg)) return 'That email address does not look right.';
+  return msg || `Something went wrong (${status}). Please try again.`;
+};
+async function auth(path, body) {
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const text = await r.text(); const data = text ? JSON.parse(text) : null;
+  if (!r.ok) throw new Error(authErr(r.status, data));
+  return data;
+}
+export const sendEmailCode = (email, meta = {}) => auth('otp', { email, create_user: true, data: meta });
+export async function verifyEmailCode(email, token) {
+  const s = await auth('verify', { type: 'email', email, token });
+  return { token: s.access_token, refresh: s.refresh_token, expires: Date.now() + (s.expires_in || 3600) * 1000, email: s.user?.email || email };
+}
+export async function refreshSession(refresh) {
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: refresh }) });
+  if (!r.ok) return null;
+  const s = await r.json();
+  return { token: s.access_token, refresh: s.refresh_token, expires: Date.now() + (s.expires_in || 3600) * 1000, email: s.user?.email };
 }

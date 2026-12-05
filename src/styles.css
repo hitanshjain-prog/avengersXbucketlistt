@@ -488,3 +488,8 @@ textarea { resize: vertical; line-height: 1.5; }
 .tsteps { display: flex; gap: 4px; flex-wrap: wrap; } .tsteps i { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: #eef0f3; color: var(--muted); }
 .tsteps i.on { background: var(--good); color: #fff; }
 .trip-op { display: block; font-size: 12.5px; color: var(--brand-2); }
+
+/* email code step */
+.cust-form input.otp { font-size: 26px; letter-spacing: .45em; text-align: center; font-variant-numeric: tabular-nums; }
+.otp-row { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.cust-head .btn.sm { padding: 6px 10px; font-size: 12px; }
