@@ -11,7 +11,7 @@ function LeadStrip({ c, onOpen, t, askKeys }) {
   const fmt = (iso) => new Date(iso + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   const chips = [
     f.size && t(`${f.size.value} people`), f.start && fmt(f.start.value), f.days && t(`${f.days.value} days`),
-    f.origin && t(`from ${ORIGINS[f.origin.value].short}`), f.stay && t(STAYS[f.stay.value]),
+    f.origin && t(`from ${(ORIGINS[f.origin.value] || ORIGINS.other).short}`), f.stay && t(STAYS[f.stay.value]),
     ...(f.interests?.value || []).map((k) => t(INTERESTS.find((x) => x[0] === k)[1])),
     f.budget && `₹${f.budget.value.amount.toLocaleString('en-IN')}${f.budget.value.per ? ' pp' : ''}`, f.pickup && t('Pickup'),
   ].filter(Boolean);

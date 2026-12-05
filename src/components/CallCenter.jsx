@@ -445,7 +445,7 @@ export default function CallCenter({ askKeys, faqs, base, tickets, setTickets, n
 
 const outcomeLabel = (o) => ({ booked: 'Booked', transferred: 'To staff', ticket: 'Ticket', 'hung up': 'Hung up', ended: 'Ended' }[o] || 'Ended');
 function showVal(k, s) {
-  if (k === 'origin') return ORIGINS[s.origin].short;
+  if (k === 'origin') return s.originName || (ORIGINS[s.origin] || ORIGINS.other).short;
   if (k === 'stay') return STAYS[s.stay];
   if (k === 'interests') return s.interests.map((x) => INTERESTS.find((i) => i[0] === x)[1]).join(', ');
   if (k === 'budget') return s.budget ? `${rupees(s.budget.amount)} pp` : '—';

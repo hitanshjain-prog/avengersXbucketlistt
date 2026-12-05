@@ -211,7 +211,7 @@ function Tag({ src, quote, partial, t }) {
 function Review({ input, visible, src, t, setStep, customOpen }) {
   const show = (k) => {
     const v = input[k];
-    if (k === 'origin') return t(ORIGINS[v].label);
+    if (k === 'origin') return t((ORIGINS[v] || ORIGINS.other).label);
     if (k === 'stay') return t(STAYS[v]);
     if (k === 'interests') return v.map((x) => t(INTERESTS.find((i) => i[0] === x)[1])).join(', ') || '—';
     if (k === 'stretch') return t(ACTIVITIES[v].name.replace('River rafting · ', ''));

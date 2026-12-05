@@ -17,19 +17,19 @@ export const LANGS = {
 const ASK = {
   en: {
     start: 'Which date are you coming?', days: 'How many days?', depart: 'What time do you leave on the last day?',
-    origin: 'Coming from where? Delhi, Dehradun, Haridwar?', leave: 'What time will you leave from there?', stay: 'Where are you staying? Tapovan, Laxman Jhula, Ram Jhula or Shivpuri?',
+    origin: 'Which city are you coming from?', leave: 'What time will you leave from there?', stay: 'Where are you staying? Tapovan, Laxman Jhula, Ram Jhula or Shivpuri?',
     name: 'May I have your name?', size: 'How many people?', members: 'Everyone’s age, and weight for anyone doing bungee?', interests: 'Which activities? Rafting, bungee, swing, camping, aarti?',
     stretch: '9, 16 or 24 kilometre rafting?', budget: 'Budget per person?', pickup: 'Need pickup or drop?', food: 'Any food preference, veg or Jain?', notes: 'Any non-swimmer, child or health concern?',
   },
   hi: {
     start: 'किस तारीख को आ रहे हैं?', days: 'कितने दिन रुकेंगे?', depart: 'आखिरी दिन कितने बजे निकलना है?',
-    origin: 'कहाँ से आ रहे हैं? दिल्ली, देहरादून, हरिद्वार?', leave: 'वहाँ से कितने बजे निकलेंगे?', stay: 'कहाँ ठहरेंगे? तपोवन, लक्ष्मण झूला, राम झूला या शिवपुरी?',
+    origin: 'किस शहर से आ रहे हैं?', leave: 'वहाँ से कितने बजे निकलेंगे?', stay: 'कहाँ ठहरेंगे? तपोवन, लक्ष्मण झूला, राम झूला या शिवपुरी?',
     name: 'आपका नाम?', size: 'कितने लोग हैं?', members: 'सबकी उम्र, और बंजी वालों का वज़न?', interests: 'कौन-सी एक्टिविटी? राफ्टिंग, बंजी, स्विंग, कैंपिंग, आरती?',
     stretch: 'राफ्टिंग 9, 16 या 24 किलोमीटर?', budget: 'प्रति व्यक्ति बजट?', pickup: 'पिकअप या ड्रॉप चाहिए?', food: 'खाने में वेज या जैन?', notes: 'कोई नॉन-स्विमर, बच्चा या हेल्थ की बात?',
   },
   hg: {
     start: 'Kis date ko aa rahe ho?', days: 'Kitne din ke liye?', depart: 'Last day kitne baje nikalna hai?',
-    origin: 'Kahan se aa rahe ho? Delhi, Dehradun, Haridwar?', leave: 'Wahan se kitne baje niklenge?', stay: 'Kahan ruk rahe ho? Tapovan, Laxman Jhula, Ram Jhula ya Shivpuri?',
+    origin: 'Kis city se aa rahe ho?', leave: 'Wahan se kitne baje niklenge?', stay: 'Kahan ruk rahe ho? Tapovan, Laxman Jhula, Ram Jhula ya Shivpuri?',
     name: 'Aapka naam?', size: 'Kitne log ho?', members: 'Sabki age, aur bungee walon ka weight?', interests: 'Kaunsi activities? Rafting, bungee, swing, camping, aarti?',
     stretch: 'Rafting 9, 16 ya 24 km?', budget: 'Per person budget kitna hai?', pickup: 'Pickup ya drop chahiye?', food: 'Khane mein veg ya Jain?', notes: 'Koi non-swimmer, bachcha ya health issue?',
   },
@@ -83,7 +83,10 @@ const HI_ACT = {
 const DEV = [
   ['राफ्टिंग|राफटिंग', 'rafting'], ['बंजी|बन्जी', 'bungee'], ['स्विंग|झूला झूलना', 'swing'], ['कैंपिंग|कैम्पिंग|कैंप|कैम्प', 'camp'], ['आरती', 'aarti'], ['योग', 'yoga'],
   ['कयाकिंग', 'kayak'], ['झरना|झरने', 'waterfall'], ['सूर्योदय|सनराइज', 'sunrise'],
-  ['दिल्ली', 'delhi'], ['देहरादून', 'dehradun'], ['हरिद्वार', 'haridwar'], ['चंडीगढ़', 'chandigarh'], ['तपोवन', 'tapovan'], ['लक्ष्मण झूला|लक्ष्मण', 'Laxman Jhula'],
+  ['दिल्ली', 'delhi'], ['मुंबई|मुम्बई|बम्बई', 'mumbai'], ['बैंगलोर|बेंगलुरु|बंगलौर', 'bangalore'], ['जयपुर', 'jaipur'], ['राजस्थान', 'rajasthan'], ['लखनऊ', 'lucknow'],
+  ['उत्तर प्रदेश', 'uttar pradesh'], ['कोलकाता|कलकत्ता', 'kolkata'], ['चेन्नई', 'chennai'], ['हैदराबाद', 'hyderabad'], ['पुणे', 'pune'], ['अहमदाबाद', 'ahmedabad'],
+  ['गुजरात', 'gujarat'], ['पटना', 'patna'], ['बिहार', 'bihar'], ['भोपाल', 'bhopal'], ['इंदौर', 'indore'], ['पंजाब', 'punjab'], ['हरियाणा', 'haryana'],
+  ['केरल', 'kerala'], ['गोवा', 'goa'], ['आगरा', 'agra'], ['मेरठ', 'meerut'], ['वाराणसी|बनारस', 'varanasi'], ['नोएडा', 'noida'], ['गुड़गांव|गुरुग्राम', 'gurgaon'], ['देहरादून', 'dehradun'], ['हरिद्वार', 'haridwar'], ['चंडीगढ़', 'chandigarh'], ['तपोवन', 'tapovan'], ['लक्ष्मण झूला|लक्ष्मण', 'Laxman Jhula'],
   ['राम झूला', 'Ram Jhula'], ['शिवपुरी', 'Shivpuri'], ['ऋषिकेश', 'rishikesh'],
   ['लोग|लोगों|जने|दोस्त', 'people'], ['दिन|दिनों', 'days'], ['रात', 'nights'], ['आज', 'today'], ['कल', 'tomorrow'], ['परसों', 'day after'],
   ['हज़ार|हजार', 'thousand'], ['बजट', 'budget'], ['प्रति व्यक्ति|पर पर्सन|हर एक', 'each'], ['किलो', 'kg'], ['साल', 'years'], ['बजे', 'baje'],
@@ -99,7 +102,7 @@ export function romanize(text) {
   for (const [re, b] of DEV_RE) t = t.replace(re, b);
   t = t.replace(/(\d+)\s+thousand/g, (_, n) => String(+n * 1000));
   t = t.replace(/\bin\s+(Laxman Jhula|Ram Jhula|tapovan|Shivpuri)/i, 'staying in $1').replace(/\b(Laxman Jhula|Ram Jhula|tapovan|Shivpuri)\s+in\b/i, 'staying in $1');
-  t = t.replace(/(delhi|dehradun|haridwar|chandigarh)\s+from/i, 'from $1');
+  t = t.replace(/(\w[\w ]*?)\s+from\b/i, 'from $1');
   return t.replace(/[ऀ-ॿ]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
@@ -145,6 +148,8 @@ export function hear(text, lastKey) {
   }
   if (lastKey === 'stay' && !f.stay) for (const k of Object.keys(STAYS)) if ((m = r(new RegExp(`\\b${STAYS[k].split(' ')[0]}\\b`, 'i')))) { f.stay = { value: k, quote: m[0] }; break; }
   if (lastKey === 'origin' && !f.origin && (m = r(/\b(rishikesh|yahin|here)\b/i))) f.origin = { value: 'local', quote: m[0] };
+  else if (lastKey === 'origin' && !f.origin && /^[\p{L} .'-]{3,40}$/u.test(t.replace(/^(from|coming from|we are from|i am from|main|hum)\s+/i, '').replace(/\s+(se|from)$/i, '').replace(/[.!]$/, '')) && !/^(yes|no|ok|haan|nahi|not sure|pata nahi)$/i.test(t))
+    f.origin = { value: 'other', quote: t.replace(/^(from|coming from|we are from|i am from)\s+/i, '').replace(/\s+(se|from)$/i, '').replace(/[.!]$/, '') };
   if (lastKey === 'name' && !f.name && !f.stay && !f.origin && !f.interests && !/^(yes|no|ok|haan|nahi|hi|hello)\b/i.test(t) && !Object.values(STAYS).some((x) => new RegExp(`^${x.split(' ')[0]}\\b`, 'i').test(t)) && (m = r(/^(?:it'?s |this is |main |mera naam |naam )?([A-Za-z]{3,})(?: here| hai| hoon| bol rah\w+ h\w+)?[.!]?$/i))) f.name = { value: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), quote: m[0] };
   if (lastKey === 'stay' || lastKey === 'pickup') delete f.interests; // "Laxman Jhula" here is a place, not sightseeing
   if (lastKey === 'pickup' && !f.pickup && NO.test(t)) f.pickup = { value: 'Not needed', quote: t };
@@ -158,6 +163,8 @@ export function merge(c, found) {
   const s = { ...c.state }, fields = { ...c.meta.fields }, got = [];
   const set = (k, patch, quote) => { Object.assign(s, patch); fields[k] = { src: 'call', quote }; got.push(k); };
   for (const k of ['name', 'start', 'days', 'depart', 'origin', 'leave', 'stay', 'stretch', 'budget', 'pickup', 'food', 'notes']) if (found[k]) set(k, { [k]: found[k].value }, found[k].quote);
+  if (found.origin && ['local', 'dehradunAir'].includes(found.origin.value)) s.originName = null;
+  else if (found.origin) { const nm = found.origin.quote.replace(/^(from|se)\s+/i, '').replace(/\s+(se|from)$/i, '').trim(); s.originName = nm.replace(/\b\w/g, (x) => x.toUpperCase()); }
   const had = s.interests.join();
   // Activities add up over the call ("rafting" now, "and the aarti" later)
   if (found.interests) set('interests', { interests: [...new Set([...(fields.interests?.src === 'call' ? s.interests : []), ...found.interests.value])] }, found.interests.quote);
@@ -179,7 +186,13 @@ export function echo(c, keys) {
     if (k === 'size') bits.push(hi ? `${s.size} लोग` : L === 'hg' ? `${s.size} log` : `${s.size} ${s.size === 1 ? 'person' : 'people'}`);
     if (k === 'start') bits.push(fmtDate(s.start, L));
     if (k === 'days') bits.push(hi ? `${s.days} दिन` : L === 'hg' ? `${s.days} din` : `${s.days} day${s.days === 1 ? '' : 's'}`);
-    if (k === 'origin') bits.push(hi ? `${HI_NAME[s.origin]} से` : L === 'hg' ? `${ORIGINS[s.origin].short} se` : `from ${ORIGINS[s.origin].short}`);
+    if (k === 'origin') {
+      const o = ORIGINS[s.origin] || ORIGINS.other, nm = s.origin === 'other' ? s.originName || o.short : HI_NAME[s.origin] && hi ? HI_NAME[s.origin] : s.originName || o.short;
+      const how = s.origin === 'other' ? { en: ' (I’ll plan for you to reach by midday)', hi: ' (दोपहर तक पहुँचने के हिसाब से प्लान करूँगी)', hg: ' (dopahar tak pahunchne ke hisaab se plan karungi)' }[L]
+        : o.mode === 'flight' ? { en: ', flying into Dehradun', hi: ', देहरादून फ्लाइट से', hg: ', Dehradun flight se' }[L] : '';
+      if (s.origin === 'local') bits.push({ en: 'already in Rishikesh', hi: 'पहले से ऋषिकेश में', hg: 'already Rishikesh mein' }[L]);
+      else bits.push((hi ? `${nm} से` : L === 'hg' ? `${nm} se` : `from ${nm}`) + how);
+    }
     if (k === 'stay') bits.push(hi ? `${HI_NAME[s.stay]} में` : L === 'hg' ? `${STAYS[s.stay]} mein` : `staying in ${STAYS[s.stay]}`);
     if (k === 'interests') bits.push(s.interests.map((x) => (hi ? HI_NAME[x] : INTERESTS.find((i) => i[0] === x)[1].toLowerCase())).join(', '));
     if (k === 'budget' && s.budget) bits.push(`${rupees(s.budget.amount)} ${hi ? 'प्रति व्यक्ति' : 'per person'}`);
@@ -197,7 +210,7 @@ function readBack(c) {
   const inv = CTX.inv;
   const inventoried = inv ? new Set(Object.keys(inv).map((x) => x.split('|')[0])) : new Set();
   const need = (k, sv) => { const L = lineFor(k, sv); return Math.max(1, L.yes + (k === 'bungee' ? 0 : L.alt)); };
-  const sv = { ...c.state, role: 'op', pref: 'own', originShort: ORIGINS[c.state.origin].short };
+  const sv = { ...c.state, role: 'op', pref: 'own', originShort: (ORIGINS[c.state.origin] || ORIGINS.other).short };
   // A slot is off the table if it isn't on sale that day or hasn't enough seats left
   if (inv) sv.isFull = (k, date, t) => {
     if (!inventoried.has(k)) return false;

@@ -12,7 +12,7 @@ export default function CustomerView({ proposal, setLang, onSubmit, onExit }) {
   const [note, setNote] = useState('');
   const [sent, setSent] = useState(proposal.resp?.status || '');
   const update = (patch) => { setS((x) => ({ ...x, ...patch })); setSent(''); };
-  const sv = { ...s, role: 'cust', originShort: ORIGINS[s.origin].short };
+  const sv = { ...s, role: 'cust', originShort: (ORIGINS[s.origin] || ORIGINS.other).short };
   const plan = useMemo(() => buildPlan(sv), [s]);
   const sum = useMemo(() => summarize(plan, sv), [plan, s]);
   const changes = diffPlans(proposal.state, s, plan);

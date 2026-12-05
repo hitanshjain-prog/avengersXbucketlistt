@@ -96,7 +96,7 @@ export default function App() {
       }
     } catch { setConvos((L) => L.map((c) => (c.id === cid ? { ...c, messages: c.messages.map((m) => (m.id === mid ? { ...m, status: 'failed' } : m)) } : c))); setToast('Could not send'); }
   };
-  const sv = { ...input, role: 'op', originShort: ORIGINS[input.origin].short };
+  const sv = { ...input, role: 'op', originShort: (ORIGINS[input.origin] || ORIGINS.other).short };
   const plan = useMemo(() => buildPlan(sv), [input]);
   const sum = useMemo(() => summarize(plan, sv), [plan, input]);
   const link = linkId ? `${location.origin}${location.pathname}#/plan/${linkId}` : '';
@@ -179,7 +179,7 @@ export default function App() {
                 onPaste={(txt) => load(fresh(txt, ''))} onAsk={askCustomer} flash={flash} />
               <div className="stack">
                 <PlanView plan={plan} sum={sum} s={sv} update={update}
-                  title={`${ctx.t(`${input.members.length} people`)} · ${ctx.t(`${input.days} days`)} · ${ctx.t(`from ${ORIGINS[input.origin].short}`)}`} />
+                  title={`${ctx.t(`${input.members.length} people`)} · ${ctx.t(`${input.days} days`)} · ${ctx.t(`from ${(ORIGINS[input.origin] || ORIGINS.other).short}`)}`} />
                 <ReplyBox text={reply} replyLang={replyLang} setReplyLang={setReplyLang} showOptions={showOptions} setShowOptions={setShowOptions} link={link} onMakeLink={makeLink} onPreview={preview} />
               </div>
             </div>

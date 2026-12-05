@@ -68,7 +68,7 @@ export function startCall({ profile = {}, phone, lang = 'en', returning, base })
   let c = newCall({ base, askKeys: ASK_KEYS, lang: profile.lang || lang, phone, business: OPERATOR.name });
   if (returning && profile.name) {
     const keep = {};
-    for (const k of ['name', 'size', 'origin', 'stay', 'interests']) if (profile[k] != null) { c.state[k] = profile[k]; keep[k] = { src: 'memory', quote: 'last visit' }; }
+    for (const k of ['name', 'size', 'origin', 'originName', 'stay', 'interests']) if (profile[k] != null) { c.state[k] = profile[k]; keep[k] = { src: 'memory', quote: 'last visit' }; }
     if (profile.size) c.state.members = Array.from({ length: profile.size }, (_, i) => profile.members?.[i] || { a: 25, w: 70 });
     c.meta.fields = { ...c.meta.fields, ...keep };
     const L = c.lang, bits = echo({ ...c, state: c.state }, ['size', 'origin', 'stay']).replace(/^(Got it|Theek hai|ठीक है): /, '').replace(/[.।]$/, '');
@@ -82,7 +82,7 @@ export function startCall({ profile = {}, phone, lang = 'en', returning, base })
 export const profileOf = (c, phone) => ({
   phone, name: c.state.name || null, lang: c.lang,
   ...(c.meta.fields.size ? { size: c.state.size, members: c.state.members } : {}),
-  ...(c.meta.fields.origin ? { origin: c.state.origin } : {}), ...(c.meta.fields.stay ? { stay: c.state.stay } : {}),
+  ...(c.meta.fields.origin ? { origin: c.state.origin, originName: c.state.originName } : {}), ...(c.meta.fields.stay ? { stay: c.state.stay } : {}),
   ...(c.meta.fields.interests ? { interests: c.state.interests } : {}), ...(c.booking ? { lastBooking: c.booking.id } : {}),
 });
 
@@ -182,7 +182,7 @@ export const suggestions = (c) => {
   if (c.phase === 'done' && c.outcome === 'booked') return ['Move it to Sunday', 'Add 1 more person', 'What should we carry?'];
   const k = missingKeys(c)[0];
   return {
-    start: ['This Saturday', 'Tomorrow', '20 Dec'], days: ['1 day', '2 days', '3 days'], origin: ['From Delhi', 'Dehradun airport', 'Already in Rishikesh'],
+    start: ['This Saturday', 'Tomorrow', '20 Dec'], days: ['1 day', '2 days', '3 days'], origin: ['From Delhi', 'From Mumbai', 'From Bengaluru', 'Already in Rishikesh'],
     stay: ['Tapovan', 'Laxman Jhula', 'Shivpuri camp'], size: ['2', '4', '6'], interests: ['Rafting', 'Rafting and bungee', 'Rafting, camping, aarti'],
     budget: ['₹1500 each', '₹3000 each', '₹5000 each'], name: [],
   }[k] || ['Rafting price?', 'Seats this Saturday?', 'Plan a trip'];

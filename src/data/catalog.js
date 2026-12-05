@@ -23,7 +23,59 @@ export const ORIGINS = {
   haridwar: { label: 'Haridwar station', short: 'Haridwar', mins: 45 },
   chandigarh: { label: 'Chandigarh, by road', short: 'Chandigarh', mins: 300 },
   local: { label: 'Already in Rishikesh', short: 'Rishikesh', mins: 0 },
+  other: { label: 'Somewhere else (arrives around midday)', short: 'your city', mins: 360 },
 };
+
+// Every major Indian city, door to Rishikesh by the fastest usual route (estimates, in minutes).
+// road = drive; flight = flight to Dehradun (Jolly Grant) incl. 1.5 h at the airport + 45 min drive.
+const MORE = [
+  // north India, by road
+  ['roorkee', 'Roorkee', 75, 'road'], ['saharanpur', 'Saharanpur', 120, 'road'], ['muzaffarnagar', 'Muzaffarnagar', 150, 'road'], ['mussoorie', 'Mussoorie', 120, 'road'],
+  ['yamunanagar', 'Yamunanagar', 180, 'road'], ['meerut', 'Meerut', 240, 'road'], ['kurukshetra', 'Kurukshetra', 240, 'road'], ['ambala', 'Ambala', 270, 'road'],
+  ['karnal', 'Karnal', 270, 'road'], ['moradabad', 'Moradabad', 270, 'road'], ['panipat', 'Panipat', 300, 'road'], ['ghaziabad', 'Ghaziabad', 330, 'road'],
+  ['noida', 'Noida', 360, 'road'], ['gurugram', 'Gurugram', 390, 'road'], ['faridabad', 'Faridabad', 390, 'road'], ['sonipat', 'Sonipat', 330, 'road'],
+  ['haldwani', 'Haldwani', 330, 'road'], ['nainital', 'Nainital', 360, 'road'], ['patiala', 'Patiala', 330, 'road'], ['rohtak', 'Rohtak', 360, 'road'],
+  ['bareilly', 'Bareilly', 360, 'road'], ['aligarh', 'Aligarh', 390, 'road'], ['ludhiana', 'Ludhiana', 390, 'road'], ['shimla', 'Shimla', 420, 'road'],
+  ['hisar', 'Hisar', 450, 'road'], ['jalandhar', 'Jalandhar', 450, 'road'], ['mathura', 'Mathura', 450, 'road'], ['agra', 'Agra', 480, 'road'],
+  ['manali', 'Manali', 600, 'road'], ['kanpur', 'Kanpur', 540, 'road'], ['amritsar', 'Amritsar', 540, 'road'], ['almora', 'Almora', 450, 'road'],
+  // the rest of India, by flight to Dehradun
+  ['jaipur', 'Jaipur', 215, 'flight'], ['lucknow', 'Lucknow', 205, 'flight'], ['jammu', 'Jammu', 225, 'flight'], ['srinagar', 'Srinagar', 300, 'flight'],
+  ['leh', 'Leh', 330, 'flight'], ['varanasi', 'Varanasi', 225, 'flight'], ['prayagraj', 'Prayagraj', 240, 'flight'], ['gorakhpur', 'Gorakhpur', 270, 'flight'],
+  ['patna', 'Patna', 235, 'flight'], ['ranchi', 'Ranchi', 255, 'flight'], ['bhopal', 'Bhopal', 235, 'flight'], ['indore', 'Indore', 235, 'flight'],
+  ['gwalior', 'Gwalior', 240, 'flight'], ['jabalpur', 'Jabalpur', 260, 'flight'], ['raipur', 'Raipur', 255, 'flight'], ['nagpur', 'Nagpur', 255, 'flight'],
+  ['udaipur', 'Udaipur', 240, 'flight'], ['jodhpur', 'Jodhpur', 250, 'flight'], ['ahmedabad', 'Ahmedabad', 250, 'flight'], ['vadodara', 'Vadodara', 260, 'flight'],
+  ['surat', 'Surat', 265, 'flight'], ['rajkot', 'Rajkot', 270, 'flight'], ['mumbai', 'Mumbai', 275, 'flight'], ['pune', 'Pune', 280, 'flight'],
+  ['nashik', 'Nashik', 300, 'flight'], ['aurangabad', 'Aurangabad', 300, 'flight'], ['goa', 'Goa', 300, 'flight'], ['kolkata', 'Kolkata', 275, 'flight'],
+  ['bhubaneswar', 'Bhubaneswar', 280, 'flight'], ['guwahati', 'Guwahati', 300, 'flight'], ['bagdogra', 'Siliguri / Bagdogra', 290, 'flight'],
+  ['shillong', 'Shillong', 360, 'flight'], ['imphal', 'Imphal', 360, 'flight'], ['agartala', 'Agartala', 360, 'flight'], ['dimapur', 'Dimapur', 360, 'flight'],
+  ['itanagar', 'Itanagar', 380, 'flight'], ['aizawl', 'Aizawl', 380, 'flight'], ['gangtok', 'Gangtok', 420, 'flight'],
+  ['hyderabad', 'Hyderabad', 270, 'flight'], ['visakhapatnam', 'Visakhapatnam', 300, 'flight'], ['vijayawada', 'Vijayawada', 300, 'flight'],
+  ['bengaluru', 'Bengaluru', 305, 'flight'], ['mysuru', 'Mysuru', 330, 'flight'], ['mangaluru', 'Mangaluru', 320, 'flight'], ['hubli', 'Hubballi', 320, 'flight'],
+  ['chennai', 'Chennai', 315, 'flight'], ['coimbatore', 'Coimbatore', 330, 'flight'], ['madurai', 'Madurai', 340, 'flight'], ['tiruchirappalli', 'Tiruchirappalli', 340, 'flight'],
+  ['kochi', 'Kochi', 345, 'flight'], ['kozhikode', 'Kozhikode', 345, 'flight'], ['thiruvananthapuram', 'Thiruvananthapuram', 360, 'flight'],
+  ['puducherry', 'Puducherry', 360, 'flight'], ['portblair', 'Port Blair', 420, 'flight'],
+];
+for (const [k, name, mins, mode] of MORE) {
+  ORIGINS[k] = { label: mode === 'road' ? `${name}, by road` : `${name} (flight to Dehradun)`, short: name, mins, mode };
+}
+
+// Other ways people name a place: old names, short forms and states (mapped to the main city)
+export const ORIGIN_ALIASES = {
+  delhi: ['delhi', 'new delhi', 'dilli', 'ncr'], gurugram: ['gurgaon', 'gurugram'], bengaluru: ['bangalore', 'bengaluru', 'bengalore', 'karnataka'],
+  mumbai: ['mumbai', 'bombay', 'navi mumbai', 'thane', 'maharashtra'], kolkata: ['kolkata', 'calcutta', 'west bengal', 'bengal'], chennai: ['chennai', 'madras', 'tamil nadu', 'tamilnadu'],
+  hyderabad: ['hyderabad', 'secunderabad', 'telangana'], jaipur: ['jaipur', 'rajasthan'], ahmedabad: ['ahmedabad', 'gujarat'], lucknow: ['lucknow', 'uttar pradesh'],
+  patna: ['patna', 'bihar'], bhopal: ['bhopal', 'madhya pradesh'], kochi: ['kochi', 'cochin', 'ernakulam', 'kerala'], guwahati: ['guwahati', 'gauhati', 'assam'],
+  bhubaneswar: ['bhubaneswar', 'odisha', 'orissa'], ludhiana: ['ludhiana', 'punjab'], karnal: ['karnal', 'haryana'], shimla: ['shimla', 'himachal'],
+  jammu: ['jammu', 'j&k', 'kashmir'], leh: ['leh', 'ladakh'], dehradun: ['dehradun', 'uttarakhand', 'doon'], raipur: ['raipur', 'chhattisgarh'],
+  ranchi: ['ranchi', 'jharkhand'], visakhapatnam: ['visakhapatnam', 'vizag', 'andhra'], gangtok: ['gangtok', 'sikkim'], imphal: ['imphal', 'manipur'],
+  shillong: ['shillong', 'meghalaya'], agartala: ['agartala', 'tripura'], aizawl: ['aizawl', 'mizoram'], dimapur: ['dimapur', 'kohima', 'nagaland'],
+  itanagar: ['itanagar', 'arunachal'], goa: ['goa', 'panaji', 'panjim'], mysuru: ['mysuru', 'mysore'], mangaluru: ['mangaluru', 'mangalore'],
+  thiruvananthapuram: ['thiruvananthapuram', 'trivandrum'], puducherry: ['puducherry', 'pondicherry', 'pondy'], prayagraj: ['prayagraj', 'allahabad'],
+  varanasi: ['varanasi', 'banaras', 'benaras', 'kashi'], vadodara: ['vadodara', 'baroda'], bagdogra: ['siliguri', 'bagdogra', 'darjeeling'], portblair: ['port blair', 'andaman'],
+  noida: ['noida', 'greater noida'], chandigarh: ['chandigarh', 'mohali', 'panchkula'], hubli: ['hubli', 'hubballi', 'dharwad'], tiruchirappalli: ['trichy', 'tiruchirappalli'],
+  kozhikode: ['kozhikode', 'calicut'], vijayawada: ['vijayawada', 'guntur'], haridwar: ['haridwar'], dehradunAir: ['jolly grant', 'dehradun airport'],
+};
+for (const k of Object.keys(ORIGINS)) if (!ORIGIN_ALIASES[k] && !['dehradunAir', 'local', 'other'].includes(k)) ORIGIN_ALIASES[k] = [ORIGINS[k].short.toLowerCase()];
 
 export const STAYS = { tapovan: 'Tapovan', lj: 'Laxman Jhula', rj: 'Ram Jhula', shivpuri: 'Shivpuri riverside camp' };
 

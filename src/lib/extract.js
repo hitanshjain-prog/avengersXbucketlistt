@@ -1,4 +1,6 @@
-import { KEYWORDS, STAYS } from '../data/catalog.js';
+import { KEYWORDS, STAYS, ORIGIN_ALIASES } from '../data/catalog.js';
+
+const ORIGIN_LIST = Object.entries(ORIGIN_ALIASES).flatMap(([k, names]) => names.map((n) => [n, k])).sort((a, b) => b[0].length - a[0].length);
 
 // Reads a customer's WhatsApp / Instagram messages and returns each detail it found,
 // with the exact words it came from. Anything not found is left out, so the form
@@ -51,8 +53,10 @@ export function extract(text, today = new Date()) {
   // Where
   if ((r = text.match(/\b(dehradun airport|flight|flying|landing)\b/i))) put('origin', 'dehradunAir', r[0]);
   else if ((r = text.match(/\b(already in rishikesh|we are in rishikesh|here in rishikesh|staying here)\b/i))) put('origin', 'local', r[0]);
-  else for (const [k, re] of [['delhi', /\b(from )?(delhi|gurgaon|gurugram|noida)\b/i], ['chandigarh', /\b(from )?chandigarh\b/i], ['haridwar', /\b(from )?haridwar\b/i], ['dehradun', /\b(from )?dehradun\b/i]]) {
-    if ((r = text.match(re))) { put('origin', k, r[0]); break; }
+  else {
+    // any Indian city or state; longest names first so "navi mumbai" wins over "mumbai"
+    const hit = ORIGIN_LIST.find(([name]) => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')}\\b`, 'i').test(text));
+    if (hit) { r = text.match(new RegExp(`(from |se )?${hit[0].replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')}`, 'i')) || [hit[0]]; put('origin', hit[1], r[0]); }
   }
   if ((r = text.match(/(leav\w*|start\w*|depart\w*|land\w*|reach\w*)\s*(at|by|around)?\s*(\d{1,2})(?::(\d\d))?\s*(am|pm)/i))) put('leave', to24(r[3], r[4], r[5]), r[0]);
   else if ((r = text.match(/(\d{1,2})(?::(\d\d))?\s*(am|pm)\s+(?:on\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)/i))) put('leave', to24(r[1], r[2], r[3]), r[0]);

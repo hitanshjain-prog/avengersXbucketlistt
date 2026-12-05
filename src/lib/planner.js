@@ -59,7 +59,7 @@ function scheduleDay(info, ids, s) {
 }
 
 export function buildPlan(s) {
-  const N = Math.max(1, Math.min(7, +s.days || 1)), origin = ORIGINS[s.origin];
+  const N = Math.max(1, Math.min(7, +s.days || 1)), origin = ORIGINS[s.origin] || ORIGINS.other;
   const arrival = toMin(s.leave || '06:00') + origin.mins + drive('tapovan', s.stay) + 30;
   const dep = toMin(s.depart || '15:00');
   const [y, mo, d] = s.start.split('-').map(Number);

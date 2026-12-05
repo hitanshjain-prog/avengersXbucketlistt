@@ -13,7 +13,7 @@ const REASON = { safety: 'Safety', health: 'Health', refund: 'Refund / cancel', 
 const FIELD = { name: 'Name', start: 'Arrival', days: 'Days', origin: 'From', stay: 'Staying', size: 'Group', interests: 'Wants', budget: 'Budget', members: 'Ages/weights' };
 
 function fieldValue(k, s) {
-  if (k === 'origin') return ORIGINS[s.origin]?.short;
+  if (k === 'origin') return s.originName || ORIGINS[s.origin]?.short;
   if (k === 'stay') return STAYS[s.stay];
   if (k === 'interests') return s.interests.map((x) => INTERESTS.find((i) => i[0] === x)?.[1]).join(', ');
   if (k === 'budget') return s.budget ? `${rupees(s.budget.amount)} pp` : '—';
