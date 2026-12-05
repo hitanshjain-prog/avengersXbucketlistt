@@ -25,24 +25,41 @@ function knowledgeFor(question, destination) {
   return out.trim();
 }
 
-// Chatbase (if connected): the operator's Chatbase bot, trained on the same knowledge base
-async function askChatbase(question, history, ctx) {
+// Chatbase (if connected): the operator's Chatbase agent, trained on the same knowledge base.
+// Uses API v2 (POST /api/v2/agents/{id}/chat) and falls back to the older v1 endpoint.
+async function askChatbase(question, history, ctx, userId) {
   const key = process.env.CHATBASE_API_KEY, bot = process.env.CHATBASE_BOT_ID;
   if (!key || !bot) return null;
   const live = JSON.stringify({ destination: ctx.destination, operator: ctx.operator, customer: ctx.customer, current_plan: ctx.current_plan, booking: ctx.booking, live_briefing: ctx.live_briefing, today: ctx.today });
+  const recent = history.slice(-6).filter((m) => m && typeof m.text === 'string').map((m) => `${m.who === 'customer' ? 'Customer' : 'Bucky'}: ${m.text.slice(0, 400)}`).join('\n');
+  const finish = (text) => {
+    text = (text || '').trim(); if (!text) return null;
+    const team = /\[TEAM\]/i.test(text);
+    return { answer: text.replace(/\[TEAM\]/gi, '').trim().slice(0, 1500), needs_team: team, model: 'chatbase' };
+  };
+  const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
+
+  // v2: one message per call, so the live context and recent chat go in front of the question
+  const message = `[Live context from the booking app — use it, don't repeat it: ${live.slice(0, 3000)}]\n${recent ? `[Recent chat]\n${recent}\n` : ''}\nCustomer asks: ${question.trim()}`;
+  const r2 = await fetch(`https://www.chatbase.co/api/v2/agents/${encodeURIComponent(bot)}/chat`, {
+    method: 'POST', headers, body: JSON.stringify({ message: message.slice(0, 8000), stream: false, ...(userId ? { userId: String(userId).replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 128) } : {}) }),
+  });
+  if (r2.ok) {
+    const j = await r2.json();
+    const text = (j?.data?.parts || []).filter((p) => p.type === 'text').map((p) => p.text).join('\n');
+    const out = finish(text); if (out) return out;
+  } else if (![403, 404].includes(r2.status)) {
+    throw new Error('chatbase v2 ' + r2.status); // credits, rate limit, outage → use AI Gateway instead
+  }
+
+  // v1 (older plans / chatbot IDs)
   const messages = [
     ...history.slice(-8).filter((m) => m && typeof m.text === 'string').map((m) => ({ role: m.who === 'customer' ? 'user' : 'assistant', content: m.text.slice(0, 800) })),
     { role: 'user', content: `[Live context from the booking app, use it, don't repeat it: ${live.slice(0, 3000)}]\n\n${question.trim()}` },
   ];
-  const r = await fetch('https://www.chatbase.co/api/v1/chat', {
-    method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chatbotId: bot, messages, stream: false, temperature: 0.5, ...(process.env.CHATBASE_MODEL ? { model: process.env.CHATBASE_MODEL } : {}) }),
-  });
-  if (!r.ok) throw new Error('chatbase ' + r.status);
-  const j = await r.json();
-  let text = (j.text || '').trim(); if (!text) return null;
-  const team = /\[TEAM\]/i.test(text); text = text.replace(/\[TEAM\]/gi, '').trim();
-  return { answer: text.slice(0, 1500), needs_team: team, model: 'chatbase' };
+  const r = await fetch('https://www.chatbase.co/api/v1/chat', { method: 'POST', headers, body: JSON.stringify({ chatbotId: bot, messages, stream: false, temperature: 0.5 }) });
+  if (!r.ok) throw new Error('chatbase v1 ' + r.status);
+  return finish((await r.json()).text);
 }
 
 const SYSTEM = (ctx) => `You are Bucky, bucketlistt's travel buddy: a cheerful talking bucket with sunglasses. Right now you speak for ${ctx.operator} in ${ctx.destination}.
@@ -85,7 +102,7 @@ export default async function handler(req, res) {
   const { question, history = [], context = {} } = req.body || {};
   if (typeof question !== 'string' || !question.trim() || question.length > 600) return res.status(400).json({ error: 'Ask a question' });
   // 1. Chatbase bot (when CHATBASE_API_KEY and CHATBASE_BOT_ID are set in Vercel)
-  try { const cb = await askChatbase(question, history, context); if (cb) return res.status(200).json(cb); } catch (e) { /* fall back to AI Gateway */ }
+  try { const cb = await askChatbase(question, history, context, user); if (cb) return res.status(200).json(cb); } catch (e) { /* fall back to AI Gateway */ }
 
   // 2. AI Gateway model with the knowledge base sections that matter
   const token = req.headers['x-vercel-oidc-token'] || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;

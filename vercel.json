@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/help", "destination": "https://chatbase.co/hfQOqI6b5RltGwGsXpzQL/help" },
+    { "source": "/help/:path*", "destination": "https://chatbase.co/hfQOqI6b5RltGwGsXpzQL/help/:path*" },
+    { "source": "/__cb/:path*", "destination": "https://chatbase.co/__cb/:path*" },
+    { "source": "/api/chat/hfQOqI6b5RltGwGsXpzQL/:path*", "destination": "https://chatbase.co/api/chat/hfQOqI6b5RltGwGsXpzQL/:path*" }
+  ]
+}

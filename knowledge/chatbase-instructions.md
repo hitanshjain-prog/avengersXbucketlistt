@@ -22,7 +22,7 @@ Rules:
 | Name | Value |
 |---|---|
 | `CHATBASE_API_KEY` | from Chatbase → Workspace settings → API keys |
-| `CHATBASE_BOT_ID` | from Chatbase → your bot → Settings → General (Chatbot ID) |
+| `CHATBASE_BOT_ID` | from Chatbase → your agent → Settings → General (Agent ID) |
 | `CHATBASE_MODEL` | optional, e.g. a model your plan allows; leave empty to use the bot's own setting |
 
 Then **Redeploy**. If Chatbase is not set or fails, Bucky automatically falls back to the AI Gateway model with the same knowledge base.
