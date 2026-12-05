@@ -27,7 +27,7 @@ function Landing() {
         <p>Rishikesh · Mussoorie · Manali · Jaipur · Goa</p>
         <a className="role primary" href="#/chat"><span className="big-emoji">🎒</span><span><b>I’m a traveller</b><small>Explore the 3D map and plan with Bucky 🪣, your AI travel buddy</small></span></a>
         <a className="role" href="#/live"><span className="big-emoji">🧑‍✈️</span><span><b>I run an activity business</b><small>Sign in or create your operator account</small></span></a>
-        <a className="role" href="/help"><span className="big-emoji">❓</span><span><b>Help centre</b><small>Quick answers on prices, safety, weather and bookings</small></span></a>
+        <a className="role" href="https://www.chatbase.co/hfQOqI6b5RltGwGsXpzQL/help" target="_blank" rel="noreferrer"><span className="big-emoji">❓</span><span><b>Help centre</b><small>Quick answers on prices, safety, weather and bookings</small></span></a>
         <p className="tiny">Built by team avengers for The Next Bet. Operators are sample businesses and no payments are taken. <a href="#/console" style={{ color: 'inherit' }}>Full console demo</a></p>
       </div>
     </div>
