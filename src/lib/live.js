@@ -59,6 +59,11 @@ const FARES = {
   mussoorie: { taxi: [30, 400], tip: 'No autos up the hill; use a local taxi. Mall Road is closed to cars in the evening.' },
   manali: { taxi: [35, 400], tip: 'Local taxi union rates apply; the Solang road slows down after 10 am in season.' },
   jaipur: { auto: [16, 60], taxi: [22, 150], tip: 'Autos and app cabs everywhere; the old city is slow 10 am–1 pm and 5–8 pm.' },
+  jimcorbett: { taxi: [25, 400], tip: 'Safari gates open at dawn — leave 30 min early; the Marchula road is narrow after dark.' },
+  tehri: { taxi: [30, 400], tip: 'Few taxis near the lake; ask the operator to arrange one back.' },
+  mountabu: { taxi: [25, 300], tip: 'The ghat road up from Abu Road is one lane in places; allow extra time.' },
+  ranthambore: { auto: [15, 80], taxi: [22, 300], tip: 'Safari vehicles pick you up from your hotel; just be ready 15 min early.' },
+  jawai: { taxi: [25, 400], tip: 'Camps arrange pickups from Jawai Bandh or Falna station.' },
   goa: { taxi: [30, 300], bike: [450], tip: 'Most people rent a scooter (₹400–500/day); taxis are pricier than in other cities.' },
 };
 export function transport(km, place, leaveMin, day) {

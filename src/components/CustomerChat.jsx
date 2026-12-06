@@ -353,7 +353,7 @@ export default function CustomerChat() {
   if (stage === 'login') return (
     <div className="cust">
       <div className="cust-card fade-in">
-        <div className="cust-brand"><span className="mark"><Icon name="route" size={22} /></span><div><b>TripFlow</b><small>Rishikesh · Mussoorie · Manali · Jaipur · Goa</small></div></div>
+        <div className="cust-brand"><span className="mark"><Icon name="route" size={22} /></span><div><b>TripFlow</b><small>10 adventure spots across India</small></div></div>
         <h1>Your bucket list, booked in a chat</h1>
         <p className="muted">Pick a place on the map, tell the assistant what you want, and it checks live seats and gives exact prices. Safety or refund questions go straight to the operator’s team.</p>
         <form onSubmit={(e) => { e.preventDefault(); requestCode(); }} className="cust-form">

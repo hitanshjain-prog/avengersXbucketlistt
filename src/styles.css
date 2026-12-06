@@ -762,3 +762,6 @@ textarea { resize: vertical; line-height: 1.5; }
 .pay-qr{display:grid;grid-template-columns:repeat(7,14px);gap:2px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:8px}.pay-qr i{width:14px;height:14px;background:#e5e7eb}.pay-qr i.on{background:#0f172a}
 .pay-ok{display:grid;gap:8px}.pay-ok p{margin:0}
 .pay-foot{max-width:520px;text-align:center}
+/* leader line when a label is lifted to avoid overlapping a neighbour */
+.pin-tag::after{content:'';position:absolute;left:-1px;top:0;width:2px;height:var(--lift,0px);background:linear-gradient(var(--c),#fff0);pointer-events:none}
+@media(max-width:600px){.pin-tag .pin-label{font-size:12px;padding:3px 8px 3px 4px}.pin-tag .pin-emoji{font-size:13px}}

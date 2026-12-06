@@ -4,7 +4,7 @@
 import { DESTINATIONS, PLACE_ACTS } from '../data/places.js';
 import { ACTIVITIES } from '../data/catalog.js';
 
-const THRILL = { bungee: 5, paragliding: 4, scuba: 4, swing: 4, balloon: 3, rafting: 3, atv: 3, parasailing: 3, jetski: 3, zipline: 3, safari: 3, kayak: 2, cycle: 1, camp: 1, cruise: 1, yoga: 1 };
+const THRILL = { bungee: 5, paragliding: 4, scuba: 4, swing: 4, balloon: 3, rafting: 3, atv: 3, parasailing: 3, jetski: 3, zipline: 3, safari: 3, kayak: 2, cycle: 1, camp: 1, cruise: 1, yoga: 1, skydiving: 5, flyboard: 4, banana: 2, skycycle: 2, tuktuk: 1, village: 1, craft: 1, boating: 1, trek: 1, heritage: 1, birding: 1 };
 
 // Rishikesh uses the full trip planner; these are its everyday bookable activities
 const RISHI = [

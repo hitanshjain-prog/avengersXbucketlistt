@@ -25,7 +25,7 @@ function Landing() {
       <div className="start-in fade-in">
         <div className="brandline"><span className="mark"><Icon name="route" size={20} /></span>TripFlow × bucketlistt</div>
         <h1>Your <em>bucket list</em>,<br />booked in one chat.</h1>
-        <p>Rishikesh · Mussoorie · Manali · Jaipur · Goa</p>
+        <p>Rishikesh · Mussoorie · Manali · Jaipur · Goa · Jim Corbett · Tehri · Mount Abu · Ranthambore · Jawai</p>
         <a className="role primary" href="#/chat"><span className="big-emoji">🎒</span><span><b>I’m a traveller</b><small>Explore the 3D map and plan with Bucky 🪣, your AI travel buddy</small></span></a>
         <a className="role" href="#/live"><span className="big-emoji">🧑‍✈️</span><span><b>I run an activity business</b><small>Sign in or create your operator account</small></span></a>
         <a className="role" href="https://www.chatbase.co/hfQOqI6b5RltGwGsXpzQL/help" target="_blank" rel="noreferrer"><span className="big-emoji">❓</span><span><b>Help centre</b><small>Quick answers on prices, safety, weather and bookings</small></span></a>

@@ -99,6 +99,48 @@ Rule of thumb for Bucky: operator facts (prices, timings, seats, policies) come 
 | Sunset cruise · Mandovi river | ₹1,200 | 90 min | 17:30 (Panaji jetty) | all ages |
 - Water sports usually pause in the monsoon (June–September).
 
+### B5b. More destinations (sample operators)
+**Jim Corbett · Kosi Valley Thrills (Ramnagar · 6 am–7 pm)**
+| Activity | Price / person | Times | Limits |
+|---|---|---|---|
+| Bungee jump, 147 m over the Kosi | ₹4,999 (+₹900 video) | 10:00, 12:00, 14:00 | 12–45 yrs, 40–110 kg |
+| Giant swing, 127 m | ₹3,999 (+₹700 video) | 10:30, 12:30, 14:30 | 12–55 yrs, 35–120 kg |
+| Jeep safari, Bijrani zone | ₹2,200 | 06:00, 13:30 | 5–80 yrs; carry ID for park entry |
+| Kosi river rafting, 8 km | ₹1,200 | 10:00, 13:00 | 12–60 yrs |
+
+**Tehri · Tehri Lake Riders (Koti Colony jetty · 9 am–6 pm)**
+| Activity | Price / person | Times | Limits |
+|---|---|---|---|
+| Jet ski | ₹1,200 | hourly 10:00–16:00 | 12–65 yrs |
+| Parasailing over the lake | ₹1,800 | 10:30, 12:00, 14:00, 15:30 | 8–65 yrs, 25–100 kg |
+| Flyboarding, 15 min | ₹3,500 | 11:00, 13:00, 15:00 | 16–50 yrs, 45–100 kg |
+| Banana & bumper ride | ₹600 | every 90 min | 8–65 yrs |
+| Paragliding over Tehri Lake | ₹3,200 | 10:00, 12:00 | 10–60 yrs, 30–100 kg |
+
+**Mount Abu · Aravalli Sky Club (drop zone · 7 am–5 pm)**
+| Activity | Price / person | Times | Limits |
+|---|---|---|---|
+| Tandem skydive, 10,000 ft | ₹35,000 (+₹7,000 video) | 08:00, 10:30, 13:00 | 18–55 yrs, 45–95 kg; weather-dependent, may shift by a day |
+| Nakki Lake boating | ₹300 | 10:00, 12:00, 15:00, 17:00 | all ages |
+| Sunset point trek with guide | ₹700 | 16:00 | 8–70 yrs |
+
+**Ranthambore · Ranthambore Wild Trails (Sawai Madhopur · 5:30 am–7 pm)**
+| Activity | Price / person | Times | Notes |
+|---|---|---|---|
+| Tiger safari, 6-seat gypsy | ₹2,500 | 06:30, 14:30 | zone allotted by the forest department; ID needed |
+| Tiger safari, 20-seat canter | ₹1,500 | 06:30, 14:30 | cheaper, bigger group |
+| Ranthambore Fort walk | ₹600 | 11:00 | |
+
+**Jawai · Jawai Leopard Camp (Bera · 5:30 am–8 pm)**
+| Activity | Price / person | Times | Notes |
+|---|---|---|---|
+| Leopard safari, open jeep | ₹4,500 | 06:00, 16:00 | sightings are common but never guaranteed |
+| Rabari village walk & chai | ₹900 | 10:00 | |
+| Jawai dam birding & crocodile spotting | ₹1,200 | 07:00, 16:30 | flamingos in winter |
+
+**New in Mussoorie:** giant valley swing (₹1,500), sky cycling & rope course at Kanatal (₹900).
+**New in Jaipur:** tuk-tuk ride with food stops (₹1,400), elephant village visit at Hathi Gaon (₹1,200, no riding), block-print & handloom workshop (₹900).
+
 ### B6. Policies (same for all sample operators)
 - **Booking:** seats are held for 2 hours after "yes"; the team confirms and sends a UPI or card link; each person can pay their own share. Nothing is paid inside the chat.
 - **Price:** the price shown is the full price per person: guide, safety gear, briefing and taxes included. Not included: food, getting to the meeting point (except where pickup is listed), personal expenses, optional video.
@@ -221,6 +263,21 @@ Rule of thumb for Bucky: operator facts (prices, timings, seats, policies) come 
 - Sights: Fort Aguada, Old Goa churches, Dudhsagar (seasonal), beach shacks.
 
 ---
+
+### Jim Corbett (Uttarakhand)
+India's oldest national park; tiger safaris from Ramnagar. Core zones (Dhikala) close in the monsoon (roughly mid-June to mid-November); Bijrani and Jhirna stay open longer. Safari permits are per vehicle and need ID. Nearest railway: Ramnagar; nearest airport: Pantnagar (few flights), most people come from Delhi (~250 km).
+
+### Tehri (Uttarakhand)
+Tehri Lake is a huge reservoir behind the Tehri dam, around 80 km from Rishikesh. Water sports run from Koti Colony. Best Oct–Jun; water sports pause in heavy rain or high wind.
+
+### Mount Abu (Rajasthan)
+Rajasthan's only hill station, on the Aravallis near the Gujarat border. Nearest station: Abu Road (28 km). Skydiving is weather-dependent: low cloud or wind can move a jump to the next day.
+
+### Ranthambore (Rajasthan)
+Tiger reserve near Sawai Madhopur, ~160 km from Jaipur by road; Sawai Madhopur station has trains from Delhi, Jaipur and Mumbai. Park zones close in the monsoon (roughly July–September). Safaris are run in forest-department vehicles with assigned zones.
+
+### Jawai (Rajasthan)
+Granite hills between Jodhpur and Udaipur known for leopards living near Rabari herder villages. Nearest station: Jawai Bandh; nearest airport: Udaipur (~150 km). Best Oct–Mar; summers are very hot.
 
 ## E. REAL CUSTOMER WORRIES (from public reviews of adventure bookings) AND HOW BUCKY ANSWERS
 

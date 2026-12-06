@@ -30,16 +30,37 @@ export default function IndiaMap3D({ selected, onSelect }) {
     let raf;
     const follow = () => {
       const b = box.current?.getBoundingClientRect();
-      if (b) for (const id of Object.keys(DESTINATIONS)) {
-        const top = tops.current[id], lab = labels.current[id]; if (!top || !lab) continue;
-        const q = top.getBoundingClientRect();
-        lab.style.transform = `translate(${q.left - b.left}px, ${q.top - b.top}px)`;
+      if (b) {
+        // where each pin top is on screen
+        const items = [];
+        for (const id of Object.keys(DESTINATIONS)) {
+          const top = tops.current[id], lab = labels.current[id]; if (!top || !lab) continue;
+          const q = top.getBoundingClientRect(), w = lab.firstChild?.offsetWidth || 90, side = DESTINATIONS[id].labelSide;
+          const x = q.left - b.left, y = q.top - b.top;
+          const l = side === 'right' ? x - 12 : side === 'left' ? x + 10 - w : x - w / 2;
+          items.push({ id, lab, x, y, l, r: l + w, bottom: y });
+        }
+        // keep labels from covering each other: lift the higher one until it's clear
+        items.sort((a, c) => (selected === a.id ? -1 : selected === c.id ? 1 : c.y - a.y));
+        const placed = [];
+        for (const it of items) {
+          let moved = true, guard = 0;
+          while (moved && guard++ < 12) {
+            moved = false;
+            for (const o of placed) {
+              if (it.l < o.r + 4 && it.r > o.l - 4 && it.bottom > o.bottom - 34 && it.bottom - 34 < o.bottom) { it.bottom = o.bottom - 36; moved = true; }
+            }
+          }
+          placed.push(it);
+          it.lab.style.transform = `translate(${it.x}px, ${it.bottom}px)`;
+          it.lab.style.setProperty('--lift', `${Math.max(0, it.y - it.bottom)}px`);
+        }
       }
       raf = requestAnimationFrame(follow);
     };
     raf = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [selected]);
   const down = (e) => { drag.current = { x: e.clientX, y: e.clientY, rot: r, tilt, moved: false }; setIdle(false); setRot(r); };
   const move = (e) => {
     const d = drag.current; if (!d) return;
@@ -60,7 +81,7 @@ export default function IndiaMap3D({ selected, onSelect }) {
               <path d={MAIN} fill={i === LAYERS - 1 ? '#03201d' : '#0a4a43'} />{ISL.map((d, n) => <path key={n} d={d} fill="#0a4a43" />)}
             </svg>
           ))}
-          <svg className="map-top" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Map of India with five destinations">
+          <svg className="map-top" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Map of India with ${Object.keys(DESTINATIONS).length} destinations`}>
             <defs>
               <linearGradient id="landg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5eead4" /><stop offset=".5" stopColor="#14b8a6" /><stop offset="1" stopColor="#0f766e" /></linearGradient>
               <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#ffffff" strokeOpacity=".09" /></pattern>

@@ -6,7 +6,7 @@ import { KB_SECTIONS } from './_kb.js';
 
 const SITE = process.env.PUBLIC_SITE_URL || 'https://deploymentavengers.vercel.app';
 const MODELS = (process.env.AI_GATEWAY_MODELS || 'anthropic/claude-haiku-5.5,anthropic/claude-haiku-4.5').split(',');
-const NAMES = { rishikesh: 'Ganga Adventures, Rishikesh', mussoorie: 'Cloud End Flyers, Mussoorie', manali: 'Solang Thrill Co., Manali', jaipur: 'Pink City Trails, Jaipur', goa: 'Baga Splash Co., Goa' };
+const NAMES = { rishikesh: 'Ganga Adventures, Rishikesh', mussoorie: 'Cloud End Flyers, Mussoorie', manali: 'Solang Thrill Co., Manali', jaipur: 'Pink City Trails, Jaipur', goa: 'Baga Splash Co., Goa', jimcorbett: 'Kosi Valley Thrills, Jim Corbett', tehri: 'Tehri Lake Riders, Tehri', mountabu: 'Aravalli Sky Club, Mount Abu', ranthambore: 'Ranthambore Wild Trails', jawai: 'Jawai Leopard Camp' };
 const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 const VOICE = 'Polly.Aditi'; // Indian-English voice
 

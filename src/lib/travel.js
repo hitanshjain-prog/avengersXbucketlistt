@@ -33,6 +33,31 @@ export const HUBS = {
     rail: { name: 'Jaipur Junction', at: [26.9196, 75.7878], km: 3, mins: 15, cab: 200, shared: 'auto ₹80' },
     bus: { name: 'Sindhi Camp bus stand', at: [26.9227, 75.8000], km: 3, mins: 15, cab: 200, shared: 'auto ₹80' },
   },
+  jimcorbett: {
+    air: { name: 'Pantnagar airport', code: 'PGH', at: [29.0334, 79.4737], km: 85, mins: 150, cab: 2800, note: 'few flights; many people fly to Delhi and take the train' },
+    rail: { name: 'Ramnagar station', at: [29.3946, 79.1250], km: 20, mins: 35, cab: 800, shared: 'shared jeep ₹80' },
+    bus: { name: 'Ramnagar bus stand', at: [29.3920, 79.1270], km: 20, mins: 35, cab: 800, shared: 'shared jeep ₹80' },
+  },
+  tehri: {
+    air: { name: 'Dehradun Jolly Grant airport', code: 'DED', at: [30.1897, 78.1803], km: 80, mins: 150, cab: 3000 },
+    rail: { name: 'Rishikesh (Yog Nagari) station', at: [30.0870, 78.2690], km: 78, mins: 140, cab: 2800, shared: 'shared jeep to New Tehri ₹250' },
+    bus: { name: 'New Tehri bus stand', at: [30.3780, 78.4320], km: 10, mins: 25, cab: 500, shared: 'local jeep ₹50' },
+  },
+  mountabu: {
+    air: { name: 'Udaipur airport', code: 'UDR', at: [24.6177, 73.8961], km: 170, mins: 210, cab: 3500 },
+    rail: { name: 'Abu Road station', at: [24.4800, 72.7840], km: 28, mins: 50, cab: 900, shared: 'bus up the hill ₹60' },
+    bus: { name: 'Mount Abu bus stand', at: [24.5930, 72.7090], km: 3, mins: 10, cab: 200, shared: 'walk / auto' },
+  },
+  ranthambore: {
+    air: { name: 'Jaipur airport', code: 'JAI', at: [26.8242, 75.8122], km: 160, mins: 210, cab: 3500 },
+    rail: { name: 'Sawai Madhopur station', at: [26.0049, 76.3590], km: 12, mins: 25, cab: 400, shared: 'auto ₹100' },
+    bus: { name: 'Sawai Madhopur bus stand', at: [26.0230, 76.3500], km: 12, mins: 25, cab: 400, shared: 'auto ₹100' },
+  },
+  jawai: {
+    air: { name: 'Udaipur airport', code: 'UDR', at: [24.6177, 73.8961], km: 150, mins: 180, cab: 3200 },
+    rail: { name: 'Jawai Bandh station', at: [25.1000, 73.1300], km: 12, mins: 25, cab: 600, shared: 'camp pickup' },
+    bus: { name: 'Sumerpur bus stand', at: [25.1530, 73.0820], km: 15, mins: 30, cab: 700, shared: 'camp pickup' },
+  },
   goa: {
     air: { name: 'Goa Mopa airport (north Goa)', code: 'GOX', at: [15.7440, 73.8607], km: 35, mins: 55, cab: 1500 },
     rail: { name: 'Thivim station', at: [15.6116, 73.8723], km: 20, mins: 35, cab: 800, shared: 'bus to Mapusa then Baga ₹50' },
@@ -47,7 +72,7 @@ const AIRPORTS = [
   ['JAI', 'Jaipur', 26.8242, 75.8122], ['LKO', 'Lucknow', 26.7606, 80.8893], ['IXC', 'Chandigarh', 30.6735, 76.7885], ['GOX', 'Goa', 15.744, 73.8607],
   ['COK', 'Kochi', 10.152, 76.4019], ['IDR', 'Indore', 22.7218, 75.8011], ['NAG', 'Nagpur', 21.0922, 79.0472], ['PAT', 'Patna', 25.5913, 85.088],
   ['BBI', 'Bhubaneswar', 20.2444, 85.8178], ['GAU', 'Guwahati', 26.1061, 91.5859], ['VNS', 'Varanasi', 25.4524, 82.8593], ['BHO', 'Bhopal', 23.2875, 77.3374],
-  ['DED', 'Dehradun', 30.1897, 78.1803], ['ATQ', 'Amritsar', 31.7096, 74.7973], ['TRV', 'Thiruvananthapuram', 8.4821, 76.92], ['IXB', 'Bagdogra', 26.6812, 88.3286],
+  ['DED', 'Dehradun', 30.1897, 78.1803], ['UDR', 'Udaipur', 24.6177, 73.8961], ['PGH', 'Pantnagar', 29.0334, 79.4737], ['ATQ', 'Amritsar', 31.7096, 74.7973], ['TRV', 'Thiruvananthapuram', 8.4821, 76.92], ['IXB', 'Bagdogra', 26.6812, 88.3286],
 ];
 
 const R = 6371, rad = (x) => (x * Math.PI) / 180;
@@ -130,7 +155,7 @@ export async function travelOptions({ from, place, size = 2, day }) {
     const cars = Math.ceil(size / 4), perCar = r50(rd.km * 7.5 + rd.km * 1.6); // fuel + tolls
     const stops = rd.km > 450 ? Math.floor(rd.km / 350) : 0, nights = Math.floor(rd.km / 750);
     const legs = [
-      { icon: '🚗', title: `Drive from your doorstep (${rd.km.toLocaleString('en-IN')} km${rd.est ? ', estimated' : ''})`, mins: rd.mins + stops * 30 + nights * 600, cost: r10((perCar * cars) / size), note: `fuel + tolls ≈ ₹${perCar.toLocaleString('en-IN')} per car (${cars} car${cars > 1 ? 's' : ''} for ${size}). A one-way cab costs about 2–3× this.${nights ? ` Too far for one day — includes ${nights} night halt${nights > 1 ? 's' : ''} on the way.` : stops ? ` Plan ${stops} food/rest stop${stops > 1 ? 's' : ''}.` : ''}${['manali', 'mussoorie'].includes(place) ? ' Last stretch is hill roads — drive in daylight.' : ''}`, link: gmaps(from.at, base), linkText: 'Live route & traffic in Google Maps' },
+      { icon: '🚗', title: `Drive from your doorstep (${rd.km.toLocaleString('en-IN')} km${rd.est ? ', estimated' : ''})`, mins: rd.mins + stops * 30 + nights * 600, cost: r10((perCar * cars) / size), note: `fuel + tolls ≈ ₹${perCar.toLocaleString('en-IN')} per car (${cars} car${cars > 1 ? 's' : ''} for ${size}). A one-way cab costs about 2–3× this.${nights ? ` Too far for one day — includes ${nights} night halt${nights > 1 ? 's' : ''} on the way.` : stops ? ` Plan ${stops} food/rest stop${stops > 1 ? 's' : ''}.` : ''}${['manali', 'mussoorie', 'tehri', 'jimcorbett', 'mountabu'].includes(place) ? ' Last stretch is hill roads — drive in daylight.' : ''}`, link: gmaps(from.at, base), linkText: 'Live route & traffic in Google Maps' },
     ];
     opts.push({ mode: 'car', icon: '🚗', label: 'Car', legs });
   }

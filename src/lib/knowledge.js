@@ -9,6 +9,8 @@ import { rpc } from './db.js';
 const near = {
   rishikesh: 'cafés in Tapovan and Laxman Jhula open from 7 am', mussoorie: 'cafés around Library Chowk and Mall Road open from 8 am',
   manali: 'dhabas at Solang Nala open from 8 am', jaipur: 'chai and kachori stalls on MI Road open from 6 am', goa: 'beach shacks at Baga open from 8 am',
+  jimcorbett: 'dhabas on the Ramnagar–Marchula road open from 7 am', tehri: 'snack stalls at the Koti Colony jetty open from 9 am',
+  mountabu: 'cafés around Nakki Lake open from 8 am', ranthambore: 'tea stalls near the safari booking office open from 5:30 am', jawai: 'meals at the Bera camps and village chai stalls',
 };
 // [what people ask, answer]. {op} = operator, {near} = food nearby
 export const FACTS = [

@@ -5,7 +5,7 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://wbejkbaaqsntbcwvs
 const SUPABASE_KEY = process.env.VITE_SUPABASE_KEY || 'sb_publishable_QlVLSTdnbTQrlXoTPiOWlA_4YCG_sFa';
 const SITE = process.env.PUBLIC_SITE_URL || 'https://deploymentavengers.vercel.app';
 const recent = new Map();
-const PLACES = ['rishikesh', 'mussoorie', 'manali', 'jaipur', 'goa'];
+const PLACES = ['rishikesh', 'mussoorie', 'manali', 'jaipur', 'goa', 'jimcorbett', 'tehri', 'mountabu', 'ranthambore', 'jawai'];
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');

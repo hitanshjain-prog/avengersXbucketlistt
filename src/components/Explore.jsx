@@ -19,7 +19,7 @@ export default function Explore({ name, onPick, onSignOut }) {
     <div className="explore">
       <header className="ex-head">
         <span className="mark"><Icon name="route" size={18} /></span>
-        <div><b>{name ? `Hey ${name.split(' ')[0]}, where to?` : 'Where to?'}</b><small>5 places · live seats · book in chat</small></div>
+        <div><b>{name ? `Hey ${name.split(' ')[0]}, where to?` : 'Where to?'}</b><small>{Object.keys(DESTINATIONS).length} places · live seats · book in chat</small></div>
         {onSignOut && <button className="btn sm" onClick={onSignOut}>Sign out</button>}
       </header>
       <IndiaMap3D selected={sel} onSelect={choose} />
