@@ -164,3 +164,6 @@ The bridge (`server/index.js`) answers real calls with the same agent as the Cal
 - **Indian numbers:** a +91 Twilio number needs Twilio's regulatory documents. Until then, use a US or UK Twilio number with forwarding. Exotel and Plivo also sell Indian numbers, but their webhooks differ, so `voice()` in `server/index.js` would need adapting.
 - **How speech works here:** Twilio's `<Gather input="speech">` recognises each answer (en-IN for English and Hinglish, hi-IN for Hindi). The agent replies with `<Say>`, then listens again. Hindi answers arrive in Devanagari, and `romanize()` in `callAgent.js` maps them to the words the form understands.
 - **Faster, more natural calls:** for lower delay and talking over the agent on the phone, move to Twilio ConversationRelay (a WebSocket stream). The `respond()` loop stays the same.
+
+## Contributors
+- Deepesh
