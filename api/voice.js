@@ -26,10 +26,22 @@ function knowledge(q, place) {
     .sort((a, b) => b.sc - a.sc).slice(0, 7).map((x) => x.s.text).join('\n\n').slice(0, 7000);
 }
 
+// Live seats for the next 7 days, so Bucky can answer "is 10 am free on Saturday?" on the call
+async function seats(place) {
+  try {
+    const from = new Date(), to = new Date(Date.now() + 6 * 864e5), d = (x) => x.toISOString().slice(0, 10);
+    const r = await fetch(`${process.env.VITE_SUPABASE_URL || 'https://wbejkbaaqsntbcwvsehy.supabase.co'}/rest/v1/rpc/tf_slots`, { method: 'POST', headers: { apikey: process.env.VITE_SUPABASE_KEY || 'sb_publishable_QlVLSTdnbTQrlXoTPiOWlA_4YCG_sFa', 'Content-Type': 'application/json' }, body: JSON.stringify({ p_from: d(from), p_to: d(to) }) });
+    if (!r.ok) return '';
+    const rows = (await r.json()).filter((x) => { const P = { mussoorie: 'mus_', manali: 'man_', jaipur: 'jai_', goa: 'goa_', jimcorbett: 'cor_', tehri: 'teh_', mountabu: 'abu_', ranthambore: 'ran_', jawai: 'jaw_' }; return P[place] ? x.activity.startsWith(P[place]) : !/^(mus|man|jai|goa|cor|teh|abu|ran|jaw)_/.test(x.activity); }).map((x) => `${x.activity} ${x.day} ${x.slot || x.time}: ${(x.capacity - x.held)} free`);
+    return rows.slice(0, 120).join('; ');
+  } catch { return ''; }
+}
+
 async function answer(q, place, history, oidc) {
   const token = oidc || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;
   if (!token) return null;
-  const sys = `You are Bucky, TripFlow's friendly travel buddy, ON A PHONE CALL for ${NAMES[place]}. Speak naturally in short sentences (max 3, under 60 words), no lists, no emojis, no URLs. Use Indian English; Hinglish is fine if the caller uses it. Answer ONLY from the knowledge below for prices, timings, limits and policies. If unsure, say the team will WhatsApp them. You cannot take payment on the call: say they'll get a payment link by email after booking in the app. End by asking one helpful question.\n\nKNOWLEDGE\n${knowledge(q, place)}`;
+  const live = await seats(place);
+  const sys = `You are Bucky, TripFlow's friendly travel buddy, ON A PHONE CALL for ${NAMES[place]}. Speak naturally in short sentences (max 3, under 60 words), no lists, no emojis, no URLs. Use Indian English; Hinglish is fine if the caller uses it. Answer ONLY from the knowledge below for prices, timings, limits and policies. If unsure, say the team will WhatsApp them. You cannot take payment on the call: say they'll get a payment link by email after booking in the app. End by asking one helpful question.\nFor bookings on the call: collect activity, date, time and number of people, confirm seats from LIVE SEATS, then say you'll hold them and the payment link arrives by email/WhatsApp once they book in the TripFlow app (you can't take payment on a call).\n\nLIVE SEATS (next 7 days)\n${live || 'not available right now'}\n\nKNOWLEDGE\n${knowledge(q, place)}`;
   for (const model of MODELS) {
     try {
       const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);

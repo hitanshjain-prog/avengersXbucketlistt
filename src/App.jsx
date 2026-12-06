@@ -39,7 +39,7 @@ const route = () => { const m = location.hash.match(/^#\/plan\/([\w-]+)/); retur
 
 export default function App() {
   const [lang, setLang] = useStored('tf-lang', 'en');
-  const [view, setView] = useState('plan');
+  const [view, setView] = useState(/^#\/console\/calls/.test(location.hash) ? 'calls' : 'plan');
   const [input, setInput] = useState(INIT.state);
   const [meta, setMeta] = useState(INIT.meta);
   const [formConfig, setFormConfig] = useStored('tf-form', { hidden: [], custom: [] });
