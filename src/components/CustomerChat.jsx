@@ -17,7 +17,7 @@ import { travelOptions, geocodeIndia, reverseIndia, hrs } from '../lib/travel.js
 import { guideActs } from '../lib/plans.js';
 import Bucky from './Bucky.jsx';
 import { loadInventory } from '../lib/db.js';
-import { rpc, sendEmailCode, verifyEmailCode, refreshSession, setAuthToken, googleSignIn, googleEnabled } from '../lib/db.js';
+import { getAuthToken, rpc, sendEmailCode, verifyEmailCode, refreshSession, setAuthToken, googleSignIn, googleEnabled } from '../lib/db.js';
 import { LANGS } from '../lib/callAgent.js';
 import { rupees, fmtTime, toMin, shortName } from '../lib/planner.js';
 import Icon from './Icon.jsx';
@@ -269,12 +269,28 @@ export default function CustomerChat() {
     }, () => { setBusy(false); setMsgs((M) => [...M, { id: 'g' + Date.now(), who: 'ai', text: 'I couldn’t get your location (permission was blocked). Type your city or full address instead.' }]); }, { enableHighAccuracy: true, timeout: 10000 });
   }
 
+  // 📞 Bucky calls the traveller on their own phone (Twilio voice + AI)
+  async function callMe(said) {
+    setBusy(true);
+    let text;
+    try {
+      const host = /deploymentavengers.*vercel\.app$|localhost/.test(location.host) ? '' : 'https://deploymentavengers.vercel.app';
+      const r = await fetch(host + '/api/call', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAuthToken() || ''}` }, body: JSON.stringify({ place, name: name.trim().split(' ')[0] }) });
+      const j = await r.json().catch(() => ({}));
+      text = r.ok ? `📞 Calling you now on ${j.to}! Pick up and just talk — ask me anything about ${DESTINATIONS[place].name}. (I'll still be here in the chat.)` : `I couldn't call right now: ${j.error || 'something went wrong'}. Ask me here instead!`;
+    } catch { text = 'I couldn’t start the call (connection problem). Ask me here instead!'; }
+    setMsgs((M) => [...M, { id: 'cl' + Date.now(), who: 'ai', text }]);
+    if (conv) rpc('tf_save', { p_conv: conv, p_state: callRef.current, p_status: callRef.current?.phase === 'done' ? 'booked' : 'open', p_lang: callRef.current?.lang || 'en', p_profile: null, p_messages: [{ who: 'customer', text: said }, { who: 'ai', text }], p_promises: [], p_tickets: [] }).catch(() => {});
+    setBusy(false);
+  }
+
   async function send(t = text) {
     t = t.trim().slice(0, 500); if (!t || busy || !callRef.current || !/[\p{L}\p{N}]/u.test(t)) { if (t && !/[\p{L}\p{N}]/u.test(t)) setText(''); return; }
     setText(''); setBusy(true);
     setMsgs((M) => [...M, { id: 'c' + Date.now(), who: 'customer', text: t }]);
     try {
       const prev = callRef.current;
+      if (/\b(call me|phone call|talk on (the )?phone|ring me|mujhe call)\b/i.test(t)) { setBusy(false); await callMe(t); return; }
       // 0. Journey planning: "how do we get there?" → ask where from → 4 options + full plan
       if (travelAsk.current || TRAVEL_RE.test(t)) {
         const fromTxt = travelAsk.current ? t : (t.match(/\bfrom\s+([\p{L}][\p{L}\p{N} ,.'-]{2,60}?)(?:\s+(?:to|by|for|on|in)\b|[?.!]|$)/iu)?.[1] || prev.state?.origin || '').trim();
@@ -410,7 +426,7 @@ export default function CustomerChat() {
           <section className="bk-hero fade-in">
             <Bucky size={72} />
             <div><b>Hi{name ? ` ${name.split(' ')[0]}` : ''}! I’m Bucky 🪣</b><p>Your bucketlistt travel buddy in {DESTINATIONS[place].name}. Ask me anything, from “is there a locker?” to “plan 2 days for 4 friends”. I check live seats, weather and the route from your hotel.</p></div>
-            <div className="bk-quick">{[['📅', 'Plan my trip', 'Plan a trip for me'], ['💸', 'Prices', 'What are your prices?'], ['🌦️', 'Weather check', 'How is the weather this weekend?'], ['🧭', 'Plan my journey', 'How do I get there from home?'], ['🎒', 'What to carry', 'What should we carry?'], ['🤔', 'First time?', 'It is my first time, what should I expect?']].map(([e, l, q]) => <button key={l} onClick={() => send(q)} disabled={busy}><span>{e}</span>{l}</button>)}</div>
+            <div className="bk-quick">{[['📅', 'Plan my trip', 'Plan a trip for me'], ['💸', 'Prices', 'What are your prices?'], ['🌦️', 'Weather check', 'How is the weather this weekend?'], ['🧭', 'Plan my journey', 'How do I get there from home?'], ['📞', 'Call me', 'Call me on my phone'], ['🎒', 'What to carry', 'What should we carry?'], ['🤔', 'First time?', 'It is my first time, what should I expect?']].map(([e, l, q]) => <button key={l} onClick={() => send(q)} disabled={busy}><span>{e}</span>{l}</button>)}</div>
           </section>
         )}
         {msgs.map((m, i) => m.travel ? <div key={m.id} className="cmsg ai cont wide"><TravelCard data={m.travel} start={m.start} /></div> : m.who === 'system' ? <p key={m.id} className="csys">{m.text}</p> : m.who === 'meme' ? <div key={m.id} className="cmsg meme"><p>{m.text}</p></div> : (
