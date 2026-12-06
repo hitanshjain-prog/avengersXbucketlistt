@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import PayPage from './components/PayPage.jsx';
 import CustomerChat from './components/CustomerChat.jsx';
 import OperatorLive from './components/OperatorLive.jsx';
 import Icon from './components/Icon.jsx';
@@ -15,7 +16,7 @@ if (oauth?.error) { try { localStorage.setItem('tf-oauth-error', oauth.error); }
 // #/live      operator screen with live data (PIN)
 // #/console   the full operator console demo
 // #/plan/:id  customer's editable plan (from the console)
-const route = () => (location.hash.match(/^#\/(chat|live|console|plan)/) || [])[1] || '';
+const route = () => (location.hash.match(/^#\/(chat|live|console|plan|pay)/) || [])[1] || '';
 
 // First screen: who are you?
 function Landing() {
@@ -37,6 +38,7 @@ function Landing() {
 function Root() {
   const [r, setR] = useState(route());
   useEffect(() => { const f = () => setR(route()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  if (r === 'pay') return <PayPage token={(location.hash.split('/')[2] || '').slice(0, 36)} />;
   if (r === 'chat') return <CustomerChat />;
   if (r === 'live') return <OperatorLive />;
   if (r === 'console' || r === 'plan') return <App />;

@@ -12,6 +12,7 @@ import { vibeFor, helloVibe } from '../lib/vibe.js';
 import Explore from './Explore.jsx';
 import PlanGuide from './PlanGuide.jsx';
 import TravelCard from './TravelCard.jsx';
+import PayButton from './PayButton.jsx';
 import { travelOptions, geocodeIndia, reverseIndia, hrs } from '../lib/travel.js';
 import { guideActs } from '../lib/plans.js';
 import Bucky from './Bucky.jsx';
@@ -435,6 +436,7 @@ export default function CustomerChat() {
           <div className="quotecard booked fade-in">
             <b><Icon name="check" size={15} /> Booking {call.booking.id}{call.journey?.stage === 'complete' ? ' · trip complete' : ''}</b>
             <span>{call.journey?.stage === 'complete' ? 'Thanks for travelling with us' : `Seats held for 2 hours · ${rupees(call.booking.total)}`}</span>
+            {call.journey?.stage !== 'complete' && <PayButton conv={conv} amount={call.booking.total} />}
             {call.journey && (
               <ol className="trip">{journeySteps(call.journey).map((it, i) => (
                 <li key={i}><span>{it.label}<small> · {new Date(it.day + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</small></span>

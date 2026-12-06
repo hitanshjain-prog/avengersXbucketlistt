@@ -6,6 +6,7 @@ import { slotWeather } from '../lib/live.js';
 import { rupees } from '../lib/planner.js';
 import Bucky from './Bucky.jsx';
 import Icon from './Icon.jsx';
+import PayButton from './PayButton.jsx';
 
 const STEPS = ['When & who', 'Your budget', 'Pick a plan', 'Hold seats'];
 const BUDGETS = [1500, 3000, 5000, 8000, 15000, 0];
@@ -64,7 +65,7 @@ export default function PlanGuide({ place: startPlace, picks = [], name, phone, 
       const msg = `Booked with the step-by-step guide: ${lines.join('; ')}. Total ${rupees(p.total)}. Booking ID ${h.id}, seats held until ${until}.`;
       await rpc('tf_save', { p_conv: conv, p_state: { ...state, booking: { id: h.id, total: p.total, expires_at: h.expires_at } }, p_status: 'booked', p_lang: 'en', p_profile: null,
         p_messages: [{ who: 'customer', text: `I'd like this plan: ${lines.join(', ')}` }, { who: 'ai', text: msg }], p_promises: [{ kind: 'hold', text: msg }], p_tickets: [] }).catch(() => {});
-      setDone({ id: h.id, until });
+      setDone({ id: h.id, until, conv });
     } catch (e) {
       setErr(/FULL/.test(e.message) ? 'Someone just took those seats. Pick another plan — the list is updated.' : e.message);
       if (/FULL/.test(e.message)) { loadInventory().then(setInv).catch(() => {}); go(2); setChosen(null); }
@@ -116,9 +117,10 @@ export default function PlanGuide({ place: startPlace, picks = [], name, phone, 
         <div className="g-card g-done fade-in">
           <Bucky size={64} mood="happy" />
           <h2>Seats held! 🎉</h2>
-          <p>Booking <b>{done.id}</b> · held until {done.until}. {DESTINATIONS[chosen.place].operator.name} will confirm and share payment details.</p>
+          <p>Booking <b>{done.id}</b> · held until {done.until}. Pay now to confirm it — we’ll email you the payment link too.</p>
           <PlanCard p={chosen} i={0} n={1} />
-          <button className="btn primary full big" onClick={() => onChat(chosen.place, 'How do I get there from home?', { day: chosen.day, time: [...chosen.items].sort((a, b) => a.time.localeCompare(b.time))[0].time, size: chosen.size })}>🧭 Plan my journey from home</button>
+          <PayButton conv={done.conv} amount={chosen.total} />
+          <button className="btn full big" onClick={() => onChat(chosen.place, 'How do I get there from home?', { day: chosen.day, time: [...chosen.items].sort((a, b) => a.time.localeCompare(b.time))[0].time, size: chosen.size })}>🧭 Plan my journey from home</button>
           <button className="btn full" onClick={() => onChat(chosen.place, `I just booked ${done.id} with the guide. What should I carry, and how do I reach?`)}><Icon name="chat" size={16} />Other questions? Chat with Bucky</button>
           <button className="btn ghost full" onClick={onBack}>Back to the map</button>
         </div>
